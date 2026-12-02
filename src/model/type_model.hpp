@@ -47,6 +47,8 @@ public:
     const std::unordered_map<std::string, std::string>&              getParentAliases                   ()               const          { return parentAliases;                          }
     declaredMethods                                                  undefinedMethods                   ()               const;
     std::unordered_set<std::string>                                  methodNames                        ()               const;
+    std::vector<std::string>                                         dataMemberNames                    ()               const;
+    int                                                              getLineNumber                      ()               const          { return lineNumber;                             }
     std::unordered_set<std::string>                                  implicitAccessors                  ()               const;
     argumentRange                                                    argumentsOf                        (const functionModel&) const;
     bool                                                             namesOwnMethod                     (const std::string&) const;
@@ -124,6 +126,7 @@ private:
     std::vector<std::string>                                partFileNames;                   // File of each element in locations
     std::vector<std::size_t>                                parentParts;                     // Element in locations that names each parent in parentNames
     bool                                                    partial{false};                  // The type is one part of a C# partial type
+    int                                                     lineNumber{-1};                  // Line on which the first part of the type starts (Requires --position)
     bool                                                    unknownParent{false};            // True if the type or one of its ancestors has a parent outside the archive, which only the verbose report reads
     bool                                                    outsideStaticImport{false};      // A static import names a type outside the archive, which may hold a function of any name
 }; 

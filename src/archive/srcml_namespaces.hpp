@@ -18,5 +18,6 @@ inline constexpr const char* typeScriptNamespace = "http://www.srcML.org/srcML/T
 
 // Namespace of the stereotype attribute in the srcML output
 inline constexpr const char* stereotypeNamespace = "http://www.srcML.org/srcML/stereotype";
+inline constexpr const char* positionNamespace   = "http://www.srcML.org/srcML/position";
 
 #endif

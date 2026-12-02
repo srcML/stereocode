@@ -29,6 +29,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -548,7 +549,14 @@ void stereotypesAnalyzer::outputReport(report& reports) const {
         if (isLabeled(type)) labeledTypes.push_back(&type);
 
     reports.writeTypes(labeledTypes);
-    if (settings.freeFunctions) {
+    if (!settings.freeFunctions) return;
+
+    // The CSV report names the type of each static method
+    if constexpr (std::is_same_v<report, csvReports>) {
+        reports.writeFreeFunctions(freeFunctions, types);
+        reports.writeFreeFunctions(cClassMethods, types);
+    }
+    else {
         reports.writeFreeFunctions(freeFunctions);
         reports.writeFreeFunctions(cClassMethods);
     }

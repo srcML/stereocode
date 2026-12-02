@@ -24,6 +24,7 @@
 #include <cctype>
 #include <iterator>
 #include <limits>
+#include <sstream>
 #include <string_view>
 #include <utility>
 
@@ -587,6 +588,15 @@ namespace {
     std::string lastNameOf(const std::string& qualifiedName) {
         return qualifiedName.substr(qualifiedName.rfind('.') + 1);
     }
+
+    // Tells whether a specifier qualifies the type that it stands in, as const and unsigned of C++ or ref of C#, unlike a specifier of the
+    // declaration, as static or public
+    //
+    bool qualifiesType(const std::string& specifier, const std::string& unitLanguage) {
+        if (unitLanguage == "C++") return specifier == "const" || specifier == "volatile" || specifier == "signed" || specifier == "unsigned";
+        if (unitLanguage == "C#")  return specifier == "ref" || specifier == "readonly";
+        return false;
+    }
 }
 
 // Collects the facts of a method or a free function, given the type and the name of the property that holds a C# accessor
@@ -609,6 +619,8 @@ functionModel::functionModel(const languageTables& tables_, const srcmlDocument&
     findParameterList(method);
     findConstructorOrDestructorType(method);
 
+    endLineNumber = lineOf(method.unitElement(), "end");
+
     // The positions of the elements tell which locals are in scope at each name
     elementOrder order;
 
@@ -620,31 +632,37 @@ functionModel::functionModel(const languageTables& tables_, const srcmlDocument&
         findExpressionAssignments(method, order);
     }
 
-    if (constructorOrDestructor.empty()) {
-        if (unitLanguage == "C#" || unitLanguage == "Java") {
-            findAttributesOrAnnotations(method);
-        }
-        if (unitLanguage == "C++") findConst(method);
-        findSpecifiers(method);
-        findReturnType(method, propertyType);
-        if (!dynamic) findParameters(method, propertyType);
-
-        findLocalVariables(method, order);
-        findLocalFunctions(method);
-        findNonPrimitive();
-        findReturnExpression(method, order);
-        findCalls(method, order);
-        nameSignature = std::make_pair(name[3], signatureTypes);
-        findIgnorableCalls(methodCalls);
-        findIgnorableCalls(functionCalls);
-        findIgnorableCalls(newConstructorCalls);
-        findIgnorableCalls(callsOnResults);
-        findNewAssignedVariables(method);
-        findExpressionNames(method, order);
-        if (!dynamic) findExpressionAssignments(method, order);
-        findNonCommentStatements(method);
-        if (unitLanguage == "JavaScript") inferReturnType();
+    // A constructor or a destructor takes its facts as well, which only the verbose report reads, since its stereotype needs none
+    if (!dynamic) findAttributesOrAnnotations(method);
+    if (unitLanguage == "C++") {
+        findConst(method);
+        const nodeSet initialized = method.select(query::memberInitializer);
+        for (int i = 0; i < initialized.size(); ++i) memberInitializers.push_back(initialized.src(i));
     }
+    findSpecifiers(method);
+    findReturnType(method, propertyType);
+    if (!dynamic) findParameters(method, propertyType);
+
+    findLocalVariables(method, order);
+    findLocalFunctions(method);
+    findNonPrimitive();
+    findReturnExpression(method, order);
+    findCalls(method, order);
+    for (const std::vector<callModel>* calls : {&functionCalls, &methodCalls, &newConstructorCalls, &callsOnResults})
+        everyCall.insert(everyCall.end(), calls->begin(), calls->end());
+    std::stable_sort(everyCall.begin(), everyCall.end(), [](const callModel& a, const callModel& b) { return a.getPosition() < b.getPosition(); });
+
+    // The methods that a type inherits leave out its constructors and destructors
+    if (constructorOrDestructor.empty()) nameSignature = std::make_pair(name[3], signatureTypes);
+    findIgnorableCalls(methodCalls);
+    findIgnorableCalls(functionCalls);
+    findIgnorableCalls(newConstructorCalls);
+    findIgnorableCalls(callsOnResults);
+    findNewAssignedVariables(method);
+    findExpressionNames(method, order);
+    if (!dynamic) findExpressionAssignments(method, order);
+    findNonCommentStatements(method);
+    if (unitLanguage == "JavaScript") inferReturnType();
 }
 
 // Finds the first parameter of a Python method, which names the object as this does, or of a class method, which names the class
@@ -776,7 +794,6 @@ std::optional<std::string> functionModel::createdClass(const std::string& callNa
 // object that the function creates, and otherwise Any
 //
 void functionModel::findCreatedObjects(const creationNames& names) {
-    if (!constructorOrDestructor.empty()) return;
     const auto createdClass = [this, &names](const std::string& callName) { return this->createdClass(callName, names); };
 
     for (std::vector<callModel>* calls : {&functionCalls, &methodCalls}) {
@@ -856,23 +873,26 @@ void functionModel::findSpecifiers(const srcmlDocument& method) {
 // Finds data after all type information and the globals of the archive are collected
 //
 void functionModel::findDataAfterCollection(const typeMembers& type, const globalVariables& globals, const callableNames& archive) {
-    if (constructorOrDestructor.empty()) {
-        addStaticHolders(type.staticHolders);
-        unknownParent  = type.unknownParent;
-        ownType        = &type;
+    addStaticHolders(type.staticHolders);
+    unknownParent  = type.unknownParent;
+    ownType        = &type;
 
-        // Must only be called after findIgnorableCalls(). Will Filter the calls.
-        findStreamCalls(type.fields, globals, archive);
-        findCalledVariables(type.fields, globals, type.methodNames, archive);
-        findCallsOnFields(type, globals);
-        noteClassHolders(type.fields, globals);
+    // Must only be called after findIgnorableCalls(). Will Filter the calls.
+    findStreamCalls(type.fields, globals, archive);
+    findCalledVariables(type.fields, globals, type.methodNames, archive);
+    findCallsOnFields(type, globals);
+    noteClassHolders(type.fields, globals);
 
-        // Must only be called after findNewAssignedVariables()
-        findReturnedVariables(type.fields, globals, false);
-        findVariablesInExpressions(type.fields, globals);
-        findModifiedVariables(type.fields, type, globals, false);
-        ownType = nullptr;
+    // Must only be called after findNewAssignedVariables()
+    findReturnedVariables(type.fields, globals, false);
+    findVariablesInExpressions(type.fields, globals);
+    findModifiedVariables(type.fields, type, globals, false);
+    for (const std::string& member : memberInitializers) {
+        if (type.fields.count(member) == 0) continue;
+        uses.dataMembersUsed.insert(member);
+        uses.dataMembersWritten.insert(member);
     }
+    ownType = nullptr;
 }
 
 // Finds data for free functions, given the globals, the names of the C# structs and enums of the archive, and the names of its classes
@@ -903,8 +923,14 @@ void functionModel::findDataFreeFunctionAfterCollection(const globalVariables& g
             const bool changesParameter = sharedParameters.count(receiver.variable) > 0 ||
                                           (sharedPointees.count(receiver.variable) > 0 && callsThroughPointer(call.getName()[1], receiver.variable));
             const bool changesGlobal    = receiver.kind == variableKind::global && !globals.isImmutable(unitLanguage, receiver.variable, unitNumber());
-            if (receiver.kind == variableKind::parameter && changesParameter) parameterRefModified = true;
-            else if (changesGlobal || isStaticLocal(receiver, call.getPosition())) globalOrStaticVariableModified = true;
+            if (receiver.kind == variableKind::parameter && changesParameter) {
+                parameterRefModified = true;
+                uses.parametersWritten.insert(receiver.variable);
+            }
+            else if (changesGlobal || isStaticLocal(receiver, call.getPosition())) {
+                globalOrStaticVariableModified = true;
+                uses.globalsWritten.insert(receiver.variable);
+            }
         };
         for (const callModel& call : methodCalls) noteCallOnVariable(call);
 
@@ -1173,6 +1199,7 @@ void functionModel::findParameters(const srcmlDocument& method, const std::strin
             parameter.setName(sourceOf(firstChildElement(result.node(i), "name")));
             parameter.setType(annotation ? withOwnType(pythonTypeOf(annotation)) : "");
             parameter.setNamedType(pythonNamedType(parameter.getType()));
+            dynamicParameterTypes.push_back(parameter.getType().empty() ? "_" : parameter.getType());
 
             variableModel type = parameter;
             const bool primitive = !parameter.getType().empty() &&
@@ -1188,7 +1215,12 @@ void functionModel::findParameters(const srcmlDocument& method, const std::strin
     // as ...items does, while a destructuring pattern declares the names of its keys, as x and y of { x, y }
     if (unitLanguage == "JavaScript") {
         for (int i = 0; i < result.size(); ++i) {
-            for (const xmlNode* declaration : patternDeclarations(result.node(i))) {
+            // A destructuring pattern, as { x, y }, is one parameter, whose names have no annotation of their own
+            const std::vector<const xmlNode*> declarations = patternDeclarations(result.node(i));
+            const xmlNode* parameterAnnotation = declarations.size() == 1 ? typeAnnotationOf(declarations.front()) : nullptr;
+            dynamicParameterTypes.push_back(parameterAnnotation ? javascriptTypeOf(parameterAnnotation) : "_");
+
+            for (const xmlNode* declaration : declarations) {
                 variableModel parameter;
                 parameter.setName(sourceOf(firstChildElement(declaration, "name")));
                 const xmlNode* annotation = typeAnnotationOf(declaration);
@@ -1520,14 +1552,18 @@ void functionModel::findNonPrimitive() {
 
     // Local types
     for (auto& local : locals) {               
-        if (tables->primitiveTypes.isNonPrimitive(local.second.variable, unitLanguage, ownTypeName, tables->typeSpecifiers) && local.second.variable.isNonPrimitiveExternal())
+        if (tables->primitiveTypes.isNonPrimitive(local.second.variable, unitLanguage, ownTypeName, tables->typeSpecifiers) && local.second.variable.isNonPrimitiveExternal()) {
             nonPrimitiveLocalExternal = true;
+            collaboratorTypes.insert(tables->primitiveTypes.firstNonPrimitive(local.second.variable.getType(), unitLanguage, tables->typeSpecifiers));
+        }
     }
 
     // Parameter types
     for (auto& parameter : parameters) {
-       if (tables->primitiveTypes.isNonPrimitive(parameter.second, unitLanguage, ownTypeName, tables->typeSpecifiers) && parameter.second.isNonPrimitiveExternal())
+       if (tables->primitiveTypes.isNonPrimitive(parameter.second, unitLanguage, ownTypeName, tables->typeSpecifiers) && parameter.second.isNonPrimitiveExternal()) {
             nonPrimitiveParamaterExternal = true;
+            collaboratorTypes.insert(tables->primitiveTypes.firstNonPrimitive(parameter.second.getType(), unitLanguage, tables->typeSpecifiers));
+       }
     }
 }
 
@@ -1538,6 +1574,7 @@ void functionModel::findNonPrimitiveReturnType() {
     type.setType(returnTypeWithoutMacros());
     nonPrimitiveReturnType         = tables->primitiveTypes.isNonPrimitive(type, unitLanguage, ownTypeName, tables->typeSpecifiers);
     nonPrimitiveReturnTypeExternal = type.isNonPrimitiveExternal();
+    returnCollaboratorType         = nonPrimitiveReturnTypeExternal ? tables->primitiveTypes.firstNonPrimitive(type.getType(), unitLanguage, tables->typeSpecifiers) : "";
 }
 
 // Gets the return type with a space in place of each macro, as a specifier leaves its place
@@ -1618,15 +1655,21 @@ bool functionModel::isStaticLocal(const nameResolution& resolution, int position
 void functionModel::noteUse(const nameResolution& resolution, int position, const std::unordered_map<std::string, variableModel>& fields) {
     if (resolution.kind == variableKind::parameter) {
         parameterUsed = true;
+        uses.parametersUsed.insert(resolution.variable);
     }
     else if (resolution.kind == variableKind::field) {
-        // A data member of a dynamic language may have no declaration, and then no known type
+        // A data member of a dynamic language may have no declaration, and then no known type, while this alone is the object itself
         fieldUsed = true;
+        if (resolution.variable != "this") uses.dataMembersUsed.insert(resolution.variable);
         const auto field = fields.find(resolution.variable);
-        if (field != fields.end() && field->second.isNonPrimitiveExternal()) nonPrimitiveFieldExternal = true;
+        if (field != fields.end() && field->second.isNonPrimitiveExternal()) {
+            nonPrimitiveFieldExternal = true;
+            collaboratorTypes.insert(tables->primitiveTypes.firstNonPrimitive(field->second.getType(), unitLanguage, tables->typeSpecifiers));
+        }
     }
     else if (resolution.kind == variableKind::global || isStaticLocal(resolution, position)) {
         globalUsed = true;
+        uses.globalsUsed.insert(resolution.variable);
     }
 }
 
@@ -1720,6 +1763,7 @@ void functionModel::findModifiedVariables(const std::unordered_map<std::string, 
 
         switch (resolution.kind) {
             case variableKind::local:
+                if (isStaticLocal(resolution, written.position)) uses.globalsWritten.insert(resolution.variable);
                 if (isParameterCheck && isStaticLocal(resolution, written.position)) globalOrStaticVariableModified = true;
                 // Only a write through the local changes an object, while a write to the local itself rebinds the local
                 // In a dynamic language, a variable with a member is an object, whatever the code tells about its type
@@ -1729,7 +1773,10 @@ void functionModel::findModifiedVariables(const std::unordered_map<std::string, 
                 break;
             case variableKind::parameter: {
                 const bool changesCaller = changesCallerData(resolution.variable, resolution);
-                if (changesCaller) parameterRefModified = true;
+                if (changesCaller) {
+                    parameterRefModified = true;
+                    uses.parametersWritten.insert(resolution.variable);
+                }
                 if ((parameters.at(resolution.variable).isNonPrimitive() || (dynamic && resolution.throughMember)) &&
                     (changesCaller || writesThroughVariable(resolution)))
                     nonPrimitiveLocalOrParameterModified = true;
@@ -1738,15 +1785,22 @@ void functionModel::findModifiedVariables(const std::unordered_map<std::string, 
             case variableKind::field:
                 if (isParameterCheck) break;
                 // A write of the object itself, as *this = other, replaces every field, while a dynamic language only binds the name of the object again
-                if (refersToObject(resolution))                       objectReplaced = !dynamic;
-                else if (checked.insert(resolution.variable).second) ++fieldsModifiedCount;
+                if (refersToObject(resolution)) {
+                    objectReplaced = !dynamic;
+                    break;
+                }
+                uses.dataMembersWritten.insert(resolution.variable);
+                if (checked.insert(resolution.variable).second) ++fieldsModifiedCount;
                 break;
             case variableKind::global:
+                uses.globalsWritten.insert(resolution.variable);
                 if (isParameterCheck) globalOrStaticVariableModified = true;
                 // The other class of a member that the write reaches makes a collaborator, unlike a namespace or a module
                 else if (resolution.otherQualifier && type.ownTypes.count(resolution.holder) == 0 &&
-                         globals.heldByType(unitLanguage, resolution.holder, resolution.variable, unitNumber()))
+                         globals.heldByType(unitLanguage, resolution.holder, resolution.variable, unitNumber())) {
                     nonPrimitiveFieldExternal = true;
+                    collaboratorTypes.insert(resolution.holder);
+                }
                 break;
             case variableKind::unknown: {
                 // A free function may write a data member of a class outside the archive, as the definition of its method does
@@ -1754,7 +1808,10 @@ void functionModel::findModifiedVariables(const std::unordered_map<std::string, 
                 if (resolution.otherQualifier && type.ownTypes.count(resolution.variable) == 0) {
                     // The member of another object or class is no state of the object, while the other class makes a collaborator
                     // In a language with modules, only the name of a class tells a class from a module, which is no class
-                    if (!moduleGlobals || namesPythonClass(resolution.variable)) nonPrimitiveFieldExternal = true;
+                    if (!moduleGlobals || namesPythonClass(resolution.variable)) {
+                        nonPrimitiveFieldExternal = true;
+                        collaboratorTypes.insert(resolution.variable);
+                    }
                     break;
                 }
                 // Only the object reaches a data member in a dynamic language, and the discard of a language is no variable
@@ -1766,6 +1823,8 @@ void functionModel::findModifiedVariables(const std::unordered_map<std::string, 
                 if (type.fields.count(member) > 0 || (type.unknownParent && type.staticFields.count(member) == 0)) {
                     if (checked.insert(member).second) ++fieldsModifiedCount;
                     fieldUsed = true;
+                    uses.dataMembersUsed.insert(member);
+                    uses.dataMembersWritten.insert(member);
                 }
                 break;
             }
@@ -1915,7 +1974,6 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
     // A method of a dynamic language calls a method of its type only through the object, so a call without an object calls a function
     for (auto it = functionCalls.begin(); it != functionCalls.end();) {  
         if (dynamic || (allMethodNames.find(it->getName()[3]) == allMethodNames.end() && !callsParentOutsideArchive(*it, type, globals))) {
-            externalCalls.push_back(*it);
             ++externalFunctionCallsCount;
             it = functionCalls.erase(it);
         }
@@ -1938,7 +1996,6 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
                 continue;
             }
         }
-        externalCalls.push_back(call);
         ++externalMethodCallsCount;
     }
 
@@ -1963,7 +2020,6 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
 
             // A static or class method that the object reaches is a function, as the same method is under the name of the class
             if (type.staticMethodNames.count(member) > 0 && allMethodNames.count(member) == 0) {
-                externalCalls.push_back(*it);
                 ++externalFunctionCallsCount;
                 it = methodCalls.erase(it);
                 continue;
@@ -1977,6 +2033,7 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
 
         const nameResolution resolution = resolveName(it->getName()[3], unitLanguage, typeNameParsed, false, scopesAt(it->getPosition(), allFields, globals));
         noteUse(resolution, it->getPosition(), allFields);
+        if (resolution.kind == variableKind::field) dataMemberCalls.push_back(*it);
 
         // Could be a normal method call on a field
         if (resolution.kind != variableKind::field) {
@@ -1995,7 +2052,6 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
                     
                 // It is a static call
                 else {
-                    externalCalls.push_back(*it);
                     ++externalFunctionCallsCount;
                 }
 
@@ -2009,11 +2065,9 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
                         functionCalls.push_back(*it);
                         break;
                     case callReceiver::noObject:
-                        externalCalls.push_back(*it);
                         ++externalFunctionCallsCount;
                         break;
                     case callReceiver::otherObject:
-                        externalCalls.push_back(*it);
                         ++externalMethodCallsCount;
                         break;
                 }
@@ -2045,6 +2099,7 @@ void functionModel::findCallsOnFields(const typeMembers& type, const globalVaria
     for (auto it = functionCalls.begin(); it != functionCalls.end();) {
         if (!readsThroughUnknownMethod(*it, type)) { ++it; continue; }
         fieldUsed = true;
+        inheritedCalls.push_back(*it);
         it = functionCalls.erase(it);
     }
 }
@@ -2096,15 +2151,32 @@ std::string functionModel::getStereotypesString() const {
     return stereotypesString;
 }
 
-// Gets specifiers in one string
+// Gets the specifiers of the function, separated by spaces, for the verbose report, where const tells a C++ const method, while const and
+// the other qualifiers of the return type, as of const char* f(), stay in the return type
 //
 std::string functionModel::getSpecifiersString() const {
+    std::vector<std::string> written;
+    for (const std::string& s : specifiers)
+        if (!qualifiesType(s, unitLanguage)) written.push_back(s);
+    if (methodConst) written.emplace_back("const");
+    for (const std::string& misread : misreadVirtualSpecifiers())
+        if (std::find(written.begin(), written.end(), misread) == written.end()) written.push_back(misread);
+
     std::string specifierString;
-    for (const std::string& s : specifiers) {
-        if (!specifierString.empty()) specifierString += " ";
-        specifierString += s;
-    }
+    for (const std::string& s : written) specifierString += (specifierString.empty() ? "" : " ") + s;
     return specifierString;
+}
+
+// Gets override and final after a C++ trailing return type, as in auto f() -> int override, which srcML reads as names of the type
+//
+std::vector<std::string> functionModel::misreadVirtualSpecifiers() const {
+    std::vector<std::string> misread;
+    if (unitLanguage != "C++") return misread;
+
+    std::istringstream words(returnType.getType());
+    for (std::string word; words >> word;)
+        if (word == "override" || word == "final") misread.push_back(word);
+    return misread;
 }
 
 // Gets the return type without specifiers and whitespace, which the rules read as Boolean, void, or a value
@@ -2122,33 +2194,77 @@ std::string functionModel::getReturnTypeParsed() const {
     return returnTypeString;
 }
 
-// Gets the attributes (C#) or the annotations (Java) of the function, separated by spaces, for the verbose report
+// Gets the attributes, annotations, or decorators of the function, separated by semicolons, since an attribute may hold spaces, for the
+// verbose report
 //
 std::string functionModel::getAttributesOrAnnotationsString() const {
     std::string attributesOrAnnotationsString;
     for (const std::string& a : attributesOrAnnotations) {
-        if (!attributesOrAnnotationsString.empty()) attributesOrAnnotationsString += " ";
-        attributesOrAnnotationsString += a;
+        std::istringstream words(a);
+        std::string attribute;
+        for (std::string word; words >> word;) attribute += (attribute.empty() ? "" : " ") + word;
+        if (!attributesOrAnnotationsString.empty()) attributesOrAnnotationsString += ";";
+        attributesOrAnnotationsString += attribute;
     }
     return attributesOrAnnotationsString;
 }
 
-// Gets the signatures of the calls to other objects, or with all false of the calls to the methods of the type, separated by spaces,
-// for the verbose report
+// Gets the types of other classes that make the function a collaborator, namely of its data members, parameters, locals, return type, and
+// of the members of other classes that it writes
 //
-std::string functionModel::getCallsString(bool all) const {
-    std::string externalCallsString;
-    if (all) {
-        for (auto& f : externalCalls) {
-            if (!externalCallsString.empty()) externalCallsString += " ";
-            externalCallsString += f.getSignature();
-        }
+std::set<std::string> functionModel::getCollaboratorTypes() const {
+    std::set<std::string> types = collaboratorTypes;
+    if (!returnCollaboratorType.empty()) types.insert(returnCollaboratorType);
+    types.erase("");
+    return types;
+}
+
+// Gets the name of the function for the reports, where a C# accessor takes the name of its property, as Count.get, which tells it from
+// the accessors of the other properties
+//
+std::string functionModel::getReportName() const {
+    if (name.empty()) return "";
+    return unitLanguage == "C#" && !propertyName.empty() ? propertyName + "." + name[3] : name[3];
+}
+
+// Gets the signature of the function for the reports, its name and the types of its parameters, where a Python or JavaScript parameter
+// without an annotation shows as _ and the object is no parameter
+//
+std::string functionModel::getReportSignature() const {
+    if (name.empty()) return "";
+    if (unitLanguage == "C#" && !propertyName.empty()) return getReportName();
+    if (!dynamic) return name[3] + signatureTypes;
+
+    std::string types;
+    for (std::string type : dynamicParameterTypes) {
+        HELPERS::removeWhitespace(type);
+        types += (types.empty() ? "" : ",") + type;
     }
-    else {
-        for (const auto& f : functionCalls) {
-            if (!externalCallsString.empty()) externalCallsString += " ";
-            externalCallsString += f.getSignature();
-        }
+    return name[3] + "(" + types + ")";
+}
+
+// Gets the return type as the code writes it for the reports, without the declaration words that srcML keeps in the type, as public,
+// static, and virtual, without the macros of a C++ return type, as SCI_METHOD of int SCI_METHOD, and without the modifiers of the property of
+// a C# accessor, or nothing for a constructor or a destructor
+//
+std::string functionModel::getReportReturnType() const {
+    if (!constructorOrDestructor.empty()) return "";
+
+    static const std::unordered_set<std::string> propertyModifiers{"public", "private", "protected", "internal", "static", "virtual", "override",
+                                                                   "abstract", "sealed", "new", "extern", "unsafe", "required"};
+    const std::vector<std::string> misread = misreadVirtualSpecifiers();
+    std::istringstream words(returnTypeWithoutMacros());
+    std::string type;
+    for (std::string word; words >> word;) {
+        const bool declares = std::find(specifiers.begin(), specifiers.end(), word) != specifiers.end() && !qualifiesType(word, unitLanguage);
+        if (declares || (isProperty && propertyModifiers.count(word) > 0) || std::find(misread.begin(), misread.end(), word) != misread.end()) continue;
+        type += (type.empty() ? "" : " ") + word;
     }
-    return externalCallsString;
+    return type;
+}
+
+// Gets the number of parameters of the function, without the object of a Python method and the hidden value of a C# setter
+//
+int functionModel::getParameterCount() const {
+    return static_cast<int>(dynamic ? dynamicParameterTypes.size() : parameterTypes.size());
 }

@@ -76,6 +76,7 @@ typeModel::typeModel(const languageTables& tables_, const std::string& unitLangu
 void typeModel::findData(const srcmlDocument& typeUnit, int unitNumber, std::vector<std::string> scope_) {
     locations.push_back({unitNumber, typeUnit.path()});
     partFileNames.push_back(typeUnit.fileName());
+    if (lineNumber == -1) lineNumber = lineOf(typeUnit.unitElement(), "start");
     scope = std::move(scope_);
 
     const std::string_view separator = unitLanguage == "C++" ? "::" : ".";
@@ -249,6 +250,17 @@ void typeModel::addStaticImports(const std::unordered_set<std::string>& imports)
 void typeModel::setHolderFunctions(std::unordered_set<std::string> names, bool outsideImport) {
     holderFunctions     = std::move(names);
     outsideStaticImport = outsideImport;
+}
+
+// Gets the names of the data members that the type declares, or that the methods of a dynamic language declare, sorted, without the
+// inherited ones and the static fields, which are globals
+//
+std::vector<std::string> typeModel::dataMemberNames() const {
+    std::vector<std::string> names;
+    // The model keeps the object itself among the fields, which is no data member
+    for (const auto& [fieldName, field] : fields) if (fieldName != "this") names.push_back(fieldName);
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 // Gets the names of the methods that the type declares, defines, or inherits, after the methods of the parent types are known

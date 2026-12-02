@@ -135,6 +135,13 @@ namespace {
     }
 }
 
+// Counts the methods of a type that the type stereotype rules count, without constructors and destructors and with a method of several
+// #if alternatives once
+//
+std::size_t countedMethods(const std::vector<functionModel>& methods) {
+    return readMethodStereotypes(methods).size();
+}
+
 // Compute the method stereotypes of the run at once, since a call reads the stereotypes of the methods that it may reach
 //
 void stereotypeRules::computeMethodStereotypes(std::vector<typeModel>& typeCollection, const calledMethods& called) {

@@ -65,15 +65,10 @@ std::istream& operator>>(std::istream& in, specifiers& specifiers) {
 //
 void specifiers::outputSpecifiers() const {
     std::cerr<<"---Specifiers---";
-    for (const auto& pair : specifiersList) {
-        std::cerr<<"\n[" << pair.first << "]:" ;
-        for (const std::string& type : pair.second) 
-            std::cerr << ' ' << type;
-        const auto containers = containersList.find(pair.first);
-        if (containers == containersList.end()) continue;
-        for (const std::string& type : containers->second)
-            std::cerr << ' ' << type;
-    }
+    std::unordered_map<std::string, std::vector<std::string>> lists;
+    for (const auto& [language, entries] : specifiersList) lists[language].assign(entries.begin(), entries.end());
+    for (const auto& [language, entries] : containersList) lists[language].insert(lists[language].end(), entries.begin(), entries.end());
+    printLanguageLists(std::cerr, lists);
     userSpecifiersList.print(std::cerr);
     std::cerr << "\n\n";
 }

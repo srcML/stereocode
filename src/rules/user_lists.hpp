@@ -29,6 +29,7 @@ struct listEntry {
 
 std::vector<listEntry>      readListEntries     (std::istream&);
 std::vector<std::string>    headersInOtherCase  (std::istream&);
+void                        printLanguageLists  (std::ostream&, const std::unordered_map<std::string, std::vector<std::string>>&);
 
 // The entries of a user list file, each for every language or for the language of its section
 //

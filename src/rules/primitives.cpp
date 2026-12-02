@@ -12,6 +12,7 @@
 #include "rules/specifiers.hpp"
 
 #include <iostream>
+#include <vector>
 
 namespace {
     // Tells whether a written name of a type names a type, where each of the two names may carry the names that qualify it: one name ends
@@ -33,16 +34,24 @@ namespace {
 //
 bool primitives::isNonPrimitive(variableModel& variable, const std::string& unitLanguage, const std::string& ownType,
                                 const specifiers& typeSpecifiers) const {
-    for (const std::string& written : typeSpecifiers.typeNames(variable.getType(), unitLanguage, true)) {
+    const std::string written = firstNonPrimitive(variable.getType(), unitLanguage, typeSpecifiers);
+    if (written.empty()) return false;
+
+    variable.setNonPrimitive(true);
+    if (!namesType(written, ownType)) variable.setNonPrimitiveExternal(true);
+    return true;
+}
+
+// Gets the first name in a type that is no primitive, as written with its qualifiers, such as Node of Node<T> or ui::Widget of ui::Widget*,
+// or nothing for a primitive type
+//
+std::string primitives::firstNonPrimitive(const std::string& type, const std::string& unitLanguage, const specifiers& typeSpecifiers) const {
+    for (const std::string& written : typeSpecifiers.typeNames(type, unitLanguage, true)) {
         std::string name = written;
         HELPERS::removeNamespace(name, unitLanguage, true);
-        if (isPrimitive(name, unitLanguage)) continue;
-
-        variable.setNonPrimitive(true);
-        if (!namesType(written, ownType)) variable.setNonPrimitiveExternal(true);
-        return true;
+        if (!isPrimitive(name, unitLanguage)) return written;
     }
-    return false;
+    return "";
 }
 
 // Checks if ( type ) is a primitive
@@ -64,11 +73,9 @@ std::istream& operator>>(std::istream& in, primitives& primitives) {
 //
 void primitives::outputPrimitives() const {
     std::cerr<<"---Primitives---";
-    for (const auto& pair : primitivesList) {
-        std::cerr<<"\n[" << pair.first << "]:" ;
-        for (const std::string& primitive : pair.second) 
-            std::cerr << ' ' << primitive;
-    }
+    std::unordered_map<std::string, std::vector<std::string>> lists;
+    for (const auto& [language, entries] : primitivesList) lists[language].assign(entries.begin(), entries.end());
+    printLanguageLists(std::cerr, lists);
 
     userPrimitivesList.print(std::cerr);
     std::cerr << "\n\n";

@@ -123,8 +123,8 @@ type_name,type_stereotype,function_name,function_stereotype
 "A","data-provider data-class small-class","getY","get"
 ]=])
 
-    set(VERBOSE_HEADER "type_file_name,type_name,type_stereotype,type_parents,type_inherited_parents,type_unknown_parents,type_inherited_function_signatures,function_file_name,function_name,function_stereotype,function_line_number,function_signature,function_unit_language,function_parameters_list,function_return_type,function_specifiers,function_external_calls,function_internal_calls,function_attributes,function_field_used,function_fields_modified,function_calls_on_fields")
-    set(VERBOSE_EMPTY_TYPE_ROW [=["e.cpp","E","empty","N/A","N/A","False","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A"]=])
+    set(VERBOSE_HEADER "type_file_name,type_name,type_stereotype,type_parents,type_inherited_parents,type_unknown_parents,type_inherited_function_signatures,function_file_name,function_name,function_stereotype,function_line_number,function_signature,function_unit_language,function_parameters_list,function_return_type,function_specifiers,function_external_calls,function_internal_calls,function_attributes,function_field_used,function_fields_modified,function_calls_on_fields,type_kind,type_line_number,type_method_count,type_data_members,function_end_line_number,function_statement_count,function_parameter_count,function_data_members_used,function_data_members_written,function_calls_on_data_members,function_parameters_used,function_parameters_written,function_globals_used,function_globals_written,function_created_objects,function_returns,function_collaborator_types")
+    set(VERBOSE_EMPTY_TYPE_ROW [=["e.cpp","E","empty","N/A","N/A","False","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","class","N/A","0","x","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A","N/A"]=])
 
     file(WRITE "${WORK_DIR}/input.xml" "${INPUT}")
 
@@ -284,7 +284,8 @@ function(check_verbose_csv)
 endfunction()
 
 # The verbose CSV report gives the line of each function in an archive that srcml --position writes, the calls of a method to the
-# other methods of its type apart from its other calls, and the attributes of C# and the annotations of Java, with each quote doubled
+# other methods of its type apart from its other calls, the return type without the specifiers of the declaration, the attributes of C#
+# and the annotations of Java, with each quote doubled, and the class of a static method
 #
 # Report.cs                                          Clock.java
 #   public class Report                                public class Clock {
@@ -336,13 +337,14 @@ function(check_verbose_csv_details)
     # internal calls, and attributes
     set(typeColumns [=["Report.cs","Report","[^"]*","N/A","N/A","False","N/A","Report.cs"]=])
     expect_row(input.stereotypes.csv "${typeColumns}"
-               [=[,"Total","[^"]*","6","Total\(\)","C#","\(\)","public int","public","N/A","N/A","\[System\.Obsolete\(""Use Sum""\)\]",]=])
+               [=[,"Total","[^"]*","6","Total\(\)","C#","\(\)","int","public","N/A","N/A","\[System\.Obsolete\(""Use Sum""\)\]",]=])
     expect_row(input.stereotypes.csv "${typeColumns}"
-               [=[,"Twice","[^"]*","8","Twice\(\)","C#","\(\)","public int","public","Double\(_\)","Total\(\)","N/A",]=])
+               [=[,"Twice","[^"]*","8","Twice\(\)","C#","\(\)","int","public","Double\(_\)","Total\(\)","N/A",]=])
     expect_row(input.stereotypes.csv [=["Clock.java","Clock","[^"]*","N/A","N/A","False","N/A","Clock.java"]=]
-               [=[,"ticks","[^"]*","5","ticks\(\)","Java","\(\)","public int","public","N/A","N/A","@Deprecated",]=])
-    expect_row(input.free_functions.stereotypes.csv [=["N/A","N/A","N/A","N/A","N/A","N/A","N/A","Report.cs"]=]
-               [=[,"Double","[^"]*","10","Double\(int\)","C#","\(int value\)","private static int","private static","N/A","N/A","N/A",]=])
+               [=[,"ticks","[^"]*","5","ticks\(\)","Java","\(\)","int","public","N/A","N/A","@Deprecated",]=])
+    # A static method takes the columns of its class in the report of the free functions
+    expect_row(input.free_functions.stereotypes.csv "${typeColumns}"
+               [=[,"Double","[^"]*","10","Double\(int\)","C#","\(int value\)","int","private static","N/A","N/A","N/A",]=])
 endfunction()
 
 # Gets a row of a text report, with the first column filled with spaces to 70 characters
@@ -483,6 +485,160 @@ function(check_txt_report)
     foreach(output moved.xml moved.xml.tmp moved.stereotypes.txt.tmp)
         expect_missing("${WORK_DIR}/results/${output}")
     endforeach()
+endfunction()
+
+# Gets the value of a column of a CSV row whose values are each quoted, with each doubled quote undone
+function(csv_field row index outVar)
+    set(rest "${row}")
+    foreach(column RANGE ${index})
+        if(NOT rest MATCHES "^\"(([^\"]|\"\")*)\"(,|$)")
+            message(FATAL_ERROR "No column ${index} in the row\n${row}")
+        endif()
+        set(value "${CMAKE_MATCH_1}")
+        string(LENGTH "${CMAKE_MATCH_0}" consumed)
+        string(SUBSTRING "${rest}" ${consumed} -1 rest)
+    endforeach()
+    string(REPLACE "\"\"" "\"" value "${value}")
+    set(${outVar} "${value}" PARENT_SCOPE)
+endfunction()
+
+# Fails unless the row of a verbose report with a type name and a function name holds the expected value in each named column,
+# given as pairs of a column name and a value after the two names
+function(expect_columns report typeName functionName)
+    file(READ "${WORK_DIR}/${report}" content)
+    # A semicolon separates the items of a CMake list, so it waits in a placeholder while the rows are a list
+    string(REPLACE ";" "<semicolon>" content "${content}")
+    string(REGEX MATCHALL "[^\n]+" rows "${content}")
+    list(POP_FRONT rows header)
+    string(REPLACE "," ";" columnNames "${header}")
+
+    foreach(row IN LISTS rows)
+        csv_field("${row}" 1 rowType)
+        csv_field("${row}" 8 rowFunction)
+        if(rowType STREQUAL typeName AND rowFunction STREQUAL functionName)
+            set(found "${row}")
+            break()
+        endif()
+    endforeach()
+    if(NOT DEFINED found)
+        message(FATAL_ERROR "No row of ${typeName} and ${functionName} in ${report}:\n${content}")
+    endif()
+
+    set(pairs ${ARGN})
+    while(pairs)
+        list(POP_FRONT pairs columnName expected)
+        list(FIND columnNames "${columnName}" index)
+        if(index EQUAL -1)
+            message(FATAL_ERROR "No column ${columnName} in the header of ${report}")
+        endif()
+        csv_field("${found}" ${index} actual)
+        string(REPLACE "<semicolon>" ";" actual "${actual}")
+        if(NOT actual STREQUAL expected)
+            message(FATAL_ERROR "Column ${columnName} of ${typeName} ${functionName} holds '${actual}', expected '${expected}':\n${found}")
+        endif()
+    endwhile()
+endfunction()
+
+# The columns after those of Stereocode 1.0 give the facts of each type and function that the rules read, by name: the data members, the
+# parameters, and the globals that a function uses and writes, its calls on data members, its created objects, what its returns give
+# back, and the types of other classes that make it a collaborator, while a constructor takes its signature and these facts as well
+#
+#   facts.cpp   class Logger { public: void write(int v); };
+#               class Point { int x; const char* label; Logger log;
+#               public: Point(int v) : x(v) {}
+#                       [[nodiscard]] virtual int getX() const { return x; }
+#                       const char* name() const { return label; }
+#                       static inline Point origin() { return Point(0); }
+#                       void moveBy(Point& other) { x += other.getX(); other.x = x; log.write(x); } };
+#               class Shape { public: virtual int area() const; };
+#               class Square : public Shape { int side; public: auto area() const -> int override { return side * side; } };
+#   Clock.java  public class Clock { private int ticks; public Clock() { ticks = 0; }
+#                   public static Clock start() { java.util.List<Integer> list = new java.util.ArrayList<>(); list.add(1); System.gc(); return new Clock(); } }
+#   cart.py     class Cart:  def __init__(self): self.items = []; self.total = 0
+#                            def add(self, item: Item, count): self.items.append(item); self.total += count
+#   Account.cs  public class Account { private int balance; public int Balance { get { return balance; } set { balance = value; } } }
+function(check_verbose_csv_facts)
+    set(INPUT [=[
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<unit xmlns="http://www.srcML.org/srcML/src" xmlns:pos="http://www.srcML.org/srcML/position" revision="1.0.0" pos:tabs="8">
+
+<unit revision="1.0.0" language="C++" filename="facts.cpp" pos:tabs="8"><class pos:start="1:1" pos:end="1:44">class <name pos:start="1:7" pos:end="1:12">Logger</name> <block pos:start="1:14" pos:end="1:43">{<private type="default" pos:start="1:15" pos:end="1:15"> </private><public pos:start="1:16" pos:end="1:42">public: <function_decl pos:start="1:24" pos:end="1:41"><type pos:start="1:24" pos:end="1:27"><name pos:start="1:24" pos:end="1:27">void</name></type> <name pos:start="1:29" pos:end="1:33">write</name><parameter_list pos:start="1:34" pos:end="1:40">(<parameter pos:start="1:35" pos:end="1:39"><decl pos:start="1:35" pos:end="1:39"><type pos:start="1:35" pos:end="1:37"><name pos:start="1:35" pos:end="1:37">int</name></type> <name pos:start="1:39" pos:end="1:39">v</name></decl></parameter>)</parameter_list>;</function_decl> </public>}</block>;</class>
+<class pos:start="2:1" pos:end="12:2">class <name pos:start="2:7" pos:end="2:11">Point</name> <block pos:start="2:13" pos:end="12:1">{<private type="default" pos:start="2:14" pos:end="6:0">
+    <decl_stmt pos:start="3:5" pos:end="3:10"><decl pos:start="3:5" pos:end="3:9"><type pos:start="3:5" pos:end="3:7"><name pos:start="3:5" pos:end="3:7">int</name></type> <name pos:start="3:9" pos:end="3:9">x</name></decl>;</decl_stmt>
+    <decl_stmt pos:start="4:5" pos:end="4:22"><decl pos:start="4:5" pos:end="4:21"><type pos:start="4:5" pos:end="4:15"><specifier pos:start="4:5" pos:end="4:9">const</specifier> <name pos:start="4:11" pos:end="4:14">char</name><modifier pos:start="4:15" pos:end="4:15">*</modifier></type> <name pos:start="4:17" pos:end="4:21">label</name></decl>;</decl_stmt>
+    <decl_stmt pos:start="5:5" pos:end="5:15"><decl pos:start="5:5" pos:end="5:14"><type pos:start="5:5" pos:end="5:10"><name pos:start="5:5" pos:end="5:10">Logger</name></type> <name pos:start="5:12" pos:end="5:14">log</name></decl>;</decl_stmt>
+</private><public pos:start="6:1" pos:end="12:0">public:
+    <constructor pos:start="7:5" pos:end="7:26"><name pos:start="7:5" pos:end="7:9">Point</name><parameter_list pos:start="7:10" pos:end="7:16">(<parameter pos:start="7:11" pos:end="7:15"><decl pos:start="7:11" pos:end="7:15"><type pos:start="7:11" pos:end="7:13"><name pos:start="7:11" pos:end="7:13">int</name></type> <name pos:start="7:15" pos:end="7:15">v</name></decl></parameter>)</parameter_list> <member_init_list pos:start="7:18" pos:end="7:24">: <call pos:start="7:20" pos:end="7:23"><name pos:start="7:20" pos:end="7:20">x</name><argument_list pos:start="7:21" pos:end="7:23">(<argument pos:start="7:22" pos:end="7:22"><expr pos:start="7:22" pos:end="7:22"><name pos:start="7:22" pos:end="7:22">v</name></expr></argument>)</argument_list></call> </member_init_list><block pos:start="7:25" pos:end="7:26">{<block_content/>}</block></constructor>
+    <function pos:start="8:5" pos:end="8:56"><attribute pos:start="8:5" pos:end="8:17">[[<expr pos:start="8:7" pos:end="8:15"><name pos:start="8:7" pos:end="8:15">nodiscard</name></expr>]]</attribute> <type pos:start="8:19" pos:end="8:29"><specifier pos:start="8:19" pos:end="8:25">virtual</specifier> <name pos:start="8:27" pos:end="8:29">int</name></type> <name pos:start="8:31" pos:end="8:34">getX</name><parameter_list pos:start="8:35" pos:end="8:36">()</parameter_list> <specifier pos:start="8:38" pos:end="8:42">const</specifier> <block pos:start="8:44" pos:end="8:56">{<block_content pos:start="8:45" pos:end="8:55"> <return pos:start="8:46" pos:end="8:54">return <expr pos:start="8:53" pos:end="8:53"><name pos:start="8:53" pos:end="8:53">x</name></expr>;</return> </block_content>}</block></function>
+    <function pos:start="9:5" pos:end="9:46"><type pos:start="9:5" pos:end="9:15"><specifier pos:start="9:5" pos:end="9:9">const</specifier> <name pos:start="9:11" pos:end="9:14">char</name><modifier pos:start="9:15" pos:end="9:15">*</modifier></type> <name pos:start="9:17" pos:end="9:20">name</name><parameter_list pos:start="9:21" pos:end="9:22">()</parameter_list> <specifier pos:start="9:24" pos:end="9:28">const</specifier> <block pos:start="9:30" pos:end="9:46">{<block_content pos:start="9:31" pos:end="9:45"> <return pos:start="9:32" pos:end="9:44">return <expr pos:start="9:39" pos:end="9:43"><name pos:start="9:39" pos:end="9:43">label</name></expr>;</return> </block_content>}</block></function>
+    <function pos:start="10:5" pos:end="10:53"><type pos:start="10:5" pos:end="10:23"><specifier pos:start="10:5" pos:end="10:10">static</specifier> <specifier pos:start="10:12" pos:end="10:17">inline</specifier> <name pos:start="10:19" pos:end="10:23">Point</name></type> <name pos:start="10:25" pos:end="10:30">origin</name><parameter_list pos:start="10:31" pos:end="10:32">()</parameter_list> <block pos:start="10:34" pos:end="10:53">{<block_content pos:start="10:35" pos:end="10:52"> <return pos:start="10:36" pos:end="10:51">return <expr pos:start="10:43" pos:end="10:50"><call pos:start="10:43" pos:end="10:50"><name pos:start="10:43" pos:end="10:47">Point</name><argument_list pos:start="10:48" pos:end="10:50">(<argument pos:start="10:49" pos:end="10:49"><expr pos:start="10:49" pos:end="10:49"><literal type="number" pos:start="10:49" pos:end="10:49">0</literal></expr></argument>)</argument_list></call></expr>;</return> </block_content>}</block></function>
+    <function pos:start="11:5" pos:end="11:79"><type pos:start="11:5" pos:end="11:8"><name pos:start="11:5" pos:end="11:8">void</name></type> <name pos:start="11:10" pos:end="11:15">moveBy</name><parameter_list pos:start="11:16" pos:end="11:29">(<parameter pos:start="11:17" pos:end="11:28"><decl pos:start="11:17" pos:end="11:28"><type pos:start="11:17" pos:end="11:22"><name pos:start="11:17" pos:end="11:21">Point</name><modifier pos:start="11:22" pos:end="11:22">&amp;</modifier></type> <name pos:start="11:24" pos:end="11:28">other</name></decl></parameter>)</parameter_list> <block pos:start="11:31" pos:end="11:79">{<block_content pos:start="11:32" pos:end="11:78"> <expr_stmt pos:start="11:33" pos:end="11:50"><expr pos:start="11:33" pos:end="11:49"><name pos:start="11:33" pos:end="11:33">x</name> <operator pos:start="11:35" pos:end="11:36">+=</operator> <call pos:start="11:38" pos:end="11:49"><name pos:start="11:38" pos:end="11:47"><name pos:start="11:38" pos:end="11:42">other</name><operator pos:start="11:43" pos:end="11:43">.</operator><name pos:start="11:44" pos:end="11:47">getX</name></name><argument_list pos:start="11:48" pos:end="11:49">()</argument_list></call></expr>;</expr_stmt> <expr_stmt pos:start="11:52" pos:end="11:63"><expr pos:start="11:52" pos:end="11:62"><name pos:start="11:52" pos:end="11:58"><name pos:start="11:52" pos:end="11:56">other</name><operator pos:start="11:57" pos:end="11:57">.</operator><name pos:start="11:58" pos:end="11:58">x</name></name> <operator pos:start="11:60" pos:end="11:60">=</operator> <name pos:start="11:62" pos:end="11:62">x</name></expr>;</expr_stmt> <expr_stmt pos:start="11:65" pos:end="11:77"><expr pos:start="11:65" pos:end="11:76"><call pos:start="11:65" pos:end="11:76"><name pos:start="11:65" pos:end="11:73"><name pos:start="11:65" pos:end="11:67">log</name><operator pos:start="11:68" pos:end="11:68">.</operator><name pos:start="11:69" pos:end="11:73">write</name></name><argument_list pos:start="11:74" pos:end="11:76">(<argument pos:start="11:75" pos:end="11:75"><expr pos:start="11:75" pos:end="11:75"><name pos:start="11:75" pos:end="11:75">x</name></expr></argument>)</argument_list></call></expr>;</expr_stmt> </block_content>}</block></function>
+</public>}</block>;</class>
+<class pos:start="13:1" pos:end="13:50">class <name pos:start="13:7" pos:end="13:11">Shape</name> <block pos:start="13:13" pos:end="13:49">{<private type="default" pos:start="13:14" pos:end="13:14"> </private><public pos:start="13:15" pos:end="13:48">public: <function_decl pos:start="13:23" pos:end="13:47"><type pos:start="13:23" pos:end="13:33"><specifier pos:start="13:23" pos:end="13:29">virtual</specifier> <name pos:start="13:31" pos:end="13:33">int</name></type> <name pos:start="13:35" pos:end="13:38">area</name><parameter_list pos:start="13:39" pos:end="13:40">()</parameter_list> <specifier pos:start="13:42" pos:end="13:46">const</specifier>;</function_decl> </public>}</block>;</class>
+<class pos:start="14:1" pos:end="14:108">class <name pos:start="14:7" pos:end="14:12">Square</name> <super_list pos:start="14:14" pos:end="14:27">: <super pos:start="14:16" pos:end="14:27"><specifier pos:start="14:16" pos:end="14:21">public</specifier> <name pos:start="14:23" pos:end="14:27">Shape</name></super></super_list> <block pos:start="14:29" pos:end="14:107">{<private type="default" pos:start="14:30" pos:end="14:40"> <decl_stmt pos:start="14:31" pos:end="14:39"><decl pos:start="14:31" pos:end="14:38"><type pos:start="14:31" pos:end="14:33"><name pos:start="14:31" pos:end="14:33">int</name></type> <name pos:start="14:35" pos:end="14:38">side</name></decl>;</decl_stmt> </private><public pos:start="14:41" pos:end="14:106">public: <function pos:start="14:49" pos:end="14:105"><type pos:start="14:49" pos:end="14:52"><name pos:start="14:49" pos:end="14:52">auto</name></type> <name pos:start="14:54" pos:end="14:57">area</name><parameter_list pos:start="14:58" pos:end="14:59">()</parameter_list> <specifier pos:start="14:61" pos:end="14:65">const</specifier> -&gt; <type pos:start="14:70" pos:end="14:81"><name pos:start="14:70" pos:end="14:72">int</name> <name pos:start="14:74" pos:end="14:81">override</name></type> <block pos:start="14:83" pos:end="14:105">{<block_content pos:start="14:84" pos:end="14:104"> <return pos:start="14:85" pos:end="14:103">return <expr pos:start="14:92" pos:end="14:102"><name pos:start="14:92" pos:end="14:95">side</name> <operator pos:start="14:97" pos:end="14:97">*</operator> <name pos:start="14:99" pos:end="14:102">side</name></expr>;</return> </block_content>}</block></function> </public>}</block>;</class>
+</unit>
+
+<unit revision="1.0.0" language="Java" filename="Clock.java" pos:tabs="8"><class pos:start="1:1" pos:end="5:1"><specifier pos:start="1:1" pos:end="1:6">public</specifier> class <name pos:start="1:14" pos:end="1:18">Clock</name> <block pos:start="1:20" pos:end="5:1">{
+    <decl_stmt pos:start="2:5" pos:end="2:22"><decl pos:start="2:5" pos:end="2:21"><type pos:start="2:5" pos:end="2:15"><specifier pos:start="2:5" pos:end="2:11">private</specifier> <name pos:start="2:13" pos:end="2:15">int</name></type> <name pos:start="2:17" pos:end="2:21">ticks</name></decl>;</decl_stmt>
+    <constructor pos:start="3:5" pos:end="3:33"><specifier pos:start="3:5" pos:end="3:10">public</specifier> <name pos:start="3:12" pos:end="3:16">Clock</name><parameter_list pos:start="3:17" pos:end="3:18">()</parameter_list> <block pos:start="3:20" pos:end="3:33">{<block_content pos:start="3:21" pos:end="3:32"> <expr_stmt pos:start="3:22" pos:end="3:31"><expr pos:start="3:22" pos:end="3:30"><name pos:start="3:22" pos:end="3:26">ticks</name> <operator pos:start="3:28" pos:end="3:28">=</operator> <literal type="number" pos:start="3:30" pos:end="3:30">0</literal></expr>;</expr_stmt> </block_content>}</block></constructor>
+    <function pos:start="4:5" pos:end="4:141"><type pos:start="4:5" pos:end="4:23"><specifier pos:start="4:5" pos:end="4:10">public</specifier> <specifier pos:start="4:12" pos:end="4:17">static</specifier> <name pos:start="4:19" pos:end="4:23">Clock</name></type> <name pos:start="4:25" pos:end="4:29">start</name><parameter_list pos:start="4:30" pos:end="4:31">()</parameter_list> <block pos:start="4:33" pos:end="4:141">{<block_content pos:start="4:34" pos:end="4:140"> <decl_stmt pos:start="4:35" pos:end="4:93"><decl pos:start="4:35" pos:end="4:92"><type pos:start="4:35" pos:end="4:57"><name pos:start="4:35" pos:end="4:57"><name pos:start="4:35" pos:end="4:38">java</name><operator pos:start="4:39" pos:end="4:39">.</operator><name pos:start="4:40" pos:end="4:43">util</name><operator pos:start="4:44" pos:end="4:44">.</operator><name pos:start="4:45" pos:end="4:57"><name pos:start="4:45" pos:end="4:48">List</name><argument_list type="generic" pos:start="4:49" pos:end="4:57">&lt;<argument pos:start="4:50" pos:end="4:56"><name pos:start="4:50" pos:end="4:56">Integer</name></argument>&gt;</argument_list></name></name></type> <name pos:start="4:59" pos:end="4:62">list</name> <init pos:start="4:64" pos:end="4:92">= <expr pos:start="4:66" pos:end="4:92"><operator pos:start="4:66" pos:end="4:68">new</operator> <call pos:start="4:70" pos:end="4:92"><name pos:start="4:70" pos:end="4:90"><name pos:start="4:70" pos:end="4:73">java</name><operator pos:start="4:74" pos:end="4:74">.</operator><name pos:start="4:75" pos:end="4:78">util</name><operator pos:start="4:79" pos:end="4:79">.</operator><name pos:start="4:80" pos:end="4:90"><name pos:start="4:80" pos:end="4:88">ArrayList</name><argument_list type="generic" pos:start="4:89" pos:end="4:90">&lt;&gt;</argument_list></name></name><argument_list pos:start="4:91" pos:end="4:92">()</argument_list></call></expr></init></decl>;</decl_stmt> <expr_stmt pos:start="4:95" pos:end="4:106"><expr pos:start="4:95" pos:end="4:105"><call pos:start="4:95" pos:end="4:105"><name pos:start="4:95" pos:end="4:102"><name pos:start="4:95" pos:end="4:98">list</name><operator pos:start="4:99" pos:end="4:99">.</operator><name pos:start="4:100" pos:end="4:102">add</name></name><argument_list pos:start="4:103" pos:end="4:105">(<argument pos:start="4:104" pos:end="4:104"><expr pos:start="4:104" pos:end="4:104"><literal type="number" pos:start="4:104" pos:end="4:104">1</literal></expr></argument>)</argument_list></call></expr>;</expr_stmt> <expr_stmt pos:start="4:108" pos:end="4:119"><expr pos:start="4:108" pos:end="4:118"><call pos:start="4:108" pos:end="4:118"><name pos:start="4:108" pos:end="4:116"><name pos:start="4:108" pos:end="4:113">System</name><operator pos:start="4:114" pos:end="4:114">.</operator><name pos:start="4:115" pos:end="4:116">gc</name></name><argument_list pos:start="4:117" pos:end="4:118">()</argument_list></call></expr>;</expr_stmt> <return pos:start="4:121" pos:end="4:139">return <expr pos:start="4:128" pos:end="4:138"><operator pos:start="4:128" pos:end="4:130">new</operator> <call pos:start="4:132" pos:end="4:138"><name pos:start="4:132" pos:end="4:136">Clock</name><argument_list pos:start="4:137" pos:end="4:138">()</argument_list></call></expr>;</return> </block_content>}</block></function>
+}</block></class>
+</unit>
+
+<unit revision="1.0.0" language="Python" filename="cart.py" pos:tabs="8"><class pos:start="1:1" pos:end="9:0">class <name pos:start="1:7" pos:end="1:10">Cart</name><block pos:start="1:11" pos:end="9:0">:<block_content pos:start="1:12" pos:end="9:0">
+    <function pos:start="2:5" pos:end="5:0">def <name pos:start="2:9" pos:end="2:16">__init__</name><parameter_list pos:start="2:17" pos:end="2:22">(<parameter pos:start="2:18" pos:end="2:21"><name pos:start="2:18" pos:end="2:21">self</name></parameter>)</parameter_list><block pos:start="2:23" pos:end="5:0">:<block_content pos:start="2:24" pos:end="5:0">
+        <expr_stmt pos:start="3:9" pos:end="3:23"><expr pos:start="3:9" pos:end="3:23"><name pos:start="3:9" pos:end="3:18"><name pos:start="3:9" pos:end="3:12">self</name><operator pos:start="3:13" pos:end="3:13">.</operator><name pos:start="3:14" pos:end="3:18">items</name></name> <operator pos:start="3:20" pos:end="3:20">=</operator> <array pos:start="3:22" pos:end="3:23">[]</array></expr></expr_stmt>
+        <expr_stmt pos:start="4:9" pos:end="4:22"><expr pos:start="4:9" pos:end="4:22"><name pos:start="4:9" pos:end="4:18"><name pos:start="4:9" pos:end="4:12">self</name><operator pos:start="4:13" pos:end="4:13">.</operator><name pos:start="4:14" pos:end="4:18">total</name></name> <operator pos:start="4:20" pos:end="4:20">=</operator> <literal type="number" pos:start="4:22" pos:end="4:22">0</literal></expr></expr_stmt>
+</block_content></block></function>
+    <function pos:start="6:5" pos:end="9:0">def <name pos:start="6:9" pos:end="6:11">add</name><parameter_list pos:start="6:12" pos:end="6:36">(<parameter pos:start="6:13" pos:end="6:16"><name pos:start="6:13" pos:end="6:16">self</name></parameter>, <parameter pos:start="6:19" pos:end="6:28"><name pos:start="6:19" pos:end="6:22">item</name><annotation pos:start="6:23" pos:end="6:28">: <expr pos:start="6:25" pos:end="6:28"><name pos:start="6:25" pos:end="6:28">Item</name></expr></annotation></parameter>, <parameter pos:start="6:31" pos:end="6:35"><name pos:start="6:31" pos:end="6:35">count</name></parameter>)</parameter_list><block pos:start="6:37" pos:end="9:0">:<block_content pos:start="6:38" pos:end="9:0">
+        <expr_stmt pos:start="7:9" pos:end="7:31"><expr pos:start="7:9" pos:end="7:31"><call pos:start="7:9" pos:end="7:31"><name pos:start="7:9" pos:end="7:25"><name pos:start="7:9" pos:end="7:12">self</name><operator pos:start="7:13" pos:end="7:13">.</operator><name pos:start="7:14" pos:end="7:18">items</name><operator pos:start="7:19" pos:end="7:19">.</operator><name pos:start="7:20" pos:end="7:25">append</name></name><argument_list pos:start="7:26" pos:end="7:31">(<argument pos:start="7:27" pos:end="7:30"><expr pos:start="7:27" pos:end="7:30"><name pos:start="7:27" pos:end="7:30">item</name></expr></argument>)</argument_list></call></expr></expr_stmt>
+        <expr_stmt pos:start="8:9" pos:end="8:27"><expr pos:start="8:9" pos:end="8:27"><name pos:start="8:9" pos:end="8:18"><name pos:start="8:9" pos:end="8:12">self</name><operator pos:start="8:13" pos:end="8:13">.</operator><name pos:start="8:14" pos:end="8:18">total</name></name> <operator pos:start="8:20" pos:end="8:21">+=</operator> <name pos:start="8:23" pos:end="8:27">count</name></expr></expr_stmt>
+</block_content></block></function></block_content></block></class></unit>
+
+<unit revision="1.0.0" language="C#" filename="Account.cs" pos:tabs="8"><class pos:start="1:1" pos:end="4:1"><specifier pos:start="1:1" pos:end="1:6">public</specifier> class <name pos:start="1:14" pos:end="1:20">Account</name> <block pos:start="1:22" pos:end="4:1">{
+    <decl_stmt pos:start="2:5" pos:end="2:24"><decl pos:start="2:5" pos:end="2:23"><type pos:start="2:5" pos:end="2:15"><specifier pos:start="2:5" pos:end="2:11">private</specifier> <name pos:start="2:13" pos:end="2:15">int</name></type> <name pos:start="2:17" pos:end="2:23">balance</name></decl>;</decl_stmt>
+    <property pos:start="3:5" pos:end="3:75"><type pos:start="3:5" pos:end="3:14"><specifier pos:start="3:5" pos:end="3:10">public</specifier> <name pos:start="3:12" pos:end="3:14">int</name></type> <name pos:start="3:16" pos:end="3:22">Balance</name> <block pos:start="3:24" pos:end="3:75">{ <function pos:start="3:26" pos:end="3:48"><name pos:start="3:26" pos:end="3:28">get</name> <block pos:start="3:30" pos:end="3:48">{<block_content pos:start="3:31" pos:end="3:47"> <return pos:start="3:32" pos:end="3:46">return <expr pos:start="3:39" pos:end="3:45"><name pos:start="3:39" pos:end="3:45">balance</name></expr>;</return> </block_content>}</block></function> <function pos:start="3:50" pos:end="3:73"><name pos:start="3:50" pos:end="3:52">set</name> <block pos:start="3:54" pos:end="3:73">{<block_content pos:start="3:55" pos:end="3:72"> <expr_stmt pos:start="3:56" pos:end="3:71"><expr pos:start="3:56" pos:end="3:70"><name pos:start="3:56" pos:end="3:62">balance</name> <operator pos:start="3:64" pos:end="3:64">=</operator> <name pos:start="3:66" pos:end="3:70">value</name></expr>;</expr_stmt> </block_content>}</block></function> }</block></property>
+}</block></class>
+</unit>
+
+</unit>
+]=])
+
+    file(WRITE "${WORK_DIR}/input.xml" "${INPUT}")
+
+    run_stereocode(input.xml -f -d -b)
+    expect_exit(0)
+
+    expect_columns(input.stereotypes.csv Logger N/A type_kind class type_line_number 1 type_method_count 0 type_data_members N/A)
+    expect_columns(input.stereotypes.csv Point Point
+                   type_line_number 2 type_method_count 3 type_data_members "label log x"
+                   function_signature "Point(int)" function_return_type N/A function_end_line_number 7 function_parameter_count 1
+                   function_data_members_written x)
+    expect_columns(input.stereotypes.csv Point getX
+                   function_return_type int function_specifiers "virtual const" function_attributes "[[nodiscard]]" function_data_members_used x
+                   function_returns data-member)
+    expect_columns(input.stereotypes.csv Point name function_return_type "const char*" function_specifiers const)
+    expect_columns(input.stereotypes.csv Square area function_return_type int function_specifiers "const override")
+    expect_columns(input.stereotypes.csv Point moveBy
+                   function_signature "moveBy(Point&)" function_external_calls "other.getX()" function_internal_calls N/A
+                   function_calls_on_fields True function_calls_on_data_members "log.write(_)" function_data_members_used "log x"
+                   function_data_members_written x function_parameters_used other function_parameters_written other
+                   function_collaborator_types Logger)
+    expect_columns(input.stereotypes.csv Clock Clock
+                   function_specifiers public function_statement_count 1 function_data_members_used ticks function_data_members_written ticks)
+    expect_columns(input.stereotypes.csv Cart __init__ function_signature "__init__()" function_data_members_written "items total")
+    expect_columns(input.stereotypes.csv Cart add
+                   function_signature "add(Item,_)" function_parameter_count 2 function_data_members_used "items total"
+                   function_data_members_written total function_calls_on_data_members "self.items.append(_)" function_parameters_used "count item")
+    expect_columns(input.stereotypes.csv Account Balance.get function_signature Balance.get function_return_type int)
+    expect_columns(input.stereotypes.csv Account Balance.set function_return_type void function_data_members_written balance)
+
+    # A static method takes the columns of its class, and its calls with an object stand among the calls to other code
+    expect_columns(input.free_functions.stereotypes.csv Point origin
+                   function_return_type Point function_specifiers "static inline" function_internal_calls "Point(_)" function_collaborator_types N/A)
+    expect_columns(input.free_functions.stereotypes.csv Clock start
+                   function_external_calls "list.add(_) System.gc()" function_created_objects "java.util.ArrayList Clock"
+                   function_returns "created-object expression" function_specifiers "public static")
 endfunction()
 
 run_check()

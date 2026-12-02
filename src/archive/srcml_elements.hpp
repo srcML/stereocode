@@ -36,6 +36,7 @@ bool          isSrcElement            (const xmlNode*, std::string_view);
 bool          isTypeScriptElement     (const xmlNode*, std::string_view);
 bool          isTypeElement           (const xmlNode*);
 bool          isOperator              (const xmlNode*, std::string_view);
+int           lineOf                  (const xmlNode*, std::string_view);
 xmlNode*      firstChildElement       (const xmlNode*, std::string_view);
 xmlNode*      nextNamedSibling        (const xmlNode*, std::string_view);
 xmlNode*      typeNameElement         (const xmlNode*);

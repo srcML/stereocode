@@ -32,6 +32,7 @@ enum class query {
     parameterDeclaration, localDeclaration, expressionVariable, returnExpression, newReturnExpression,
     functionCall, methodCall, constructorCall, callOnResult, nullConditionalCall, localFunction, selfOperator, shiftOperator,
     newAssignedVariable, nonCommentStatements, expressionName, expressionAssignment, interpolatedString, globalName, objectParameter, classParameter,
+    memberInitializer,
     count // Number of queries
 };
 
