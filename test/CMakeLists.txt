@@ -45,7 +45,7 @@ add_script_checks(integration input CHECKS no_filename no_language invalid_input
                                            escape_in_expression declaration_pairs long_expression labeled_input)
 add_script_checks(integration output CHECKS output_is_input unwritable_output position_archive destructor_position)
 add_script_checks(integration reports CHECKS free_function_csv csv_without_srcml_output csv_beside_output csv_type_rows verbose_csv
-                                             verbose_csv_details txt_report)
+                                             verbose_csv_details verbose_csv_facts txt_report)
 add_script_checks(integration types CHECKS nested_types python_local_code unlabeled_enums anonymous_class_objects typedef_types csharp_property
                                            large_class_threshold return_type_macros)
 add_script_checks(integration threads CHECKS thread_counts)

@@ -19,6 +19,7 @@
 #include "model/written_type.hpp"
 
 #include <optional>
+#include <set>
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
@@ -69,6 +70,17 @@ struct returnedValue {
     std::string     createdClass;           // Class of the object that a JavaScript new creates as the whole value, if any
 };
 
+// The variables that a function names, each set sorted by name, which the verbose report lists
+//
+struct variableUses {
+    std::set<std::string> dataMembersUsed;          // Data members that the code reads or writes
+    std::set<std::string> dataMembersWritten;
+    std::set<std::string> parametersUsed;
+    std::set<std::string> parametersWritten;        // Parameters through which the function changes data of the caller
+    std::set<std::string> globalsUsed;              // Globals and static locals, which keep their values between calls
+    std::set<std::string> globalsWritten;
+};
+
 // The names that the type of a method declares or inherits, which tell the state of an object from the other names in its methods
 //
 struct typeMembers {
@@ -116,7 +128,10 @@ public:
     const std::vector<callModel>&                       getMethodCalls                         () const                { return methodCalls;                          }
     const std::vector<callModel>&                       getNewConstructorCalls                 () const                { return newConstructorCalls;                  }
     const std::vector<callModel>&                       getCallsOnResults                      () const                { return callsOnResults;                       }
-    const std::vector<callModel>&                       getExternalCalls                       () const                { return externalCalls;                        }
+    const std::vector<callModel>&                       getEveryCall                           () const                { return everyCall;                            }
+    const std::vector<callModel>&                       getDataMemberCalls                     () const                { return dataMemberCalls;                      }
+    const std::vector<callModel>&                       getInheritedCalls                      () const                { return inheritedCalls;                       }
+    const variableUses&                                 getVariableUses                        () const                { return uses;                                 }
     const variableModel&                                getReturnType                          () const                { return returnType;                           }
     const std::string&                                  getParametersList                      () const                { return parametersList;                       }
     const std::vector<writtenType>&                     getParameterTypes                      () const                { return parameterTypes;                       }
@@ -135,7 +150,12 @@ public:
     std::string                                         getSpecifiersString                    () const;
     std::string                                         getAttributesOrAnnotationsString       () const;
     std::string                                         getReturnTypeParsed                    () const;
-    std::string                                         getCallsString                         (bool) const;
+    std::set<std::string>                               getCollaboratorTypes                   () const;
+    std::string                                         getReportName                          () const;
+    std::string                                         getReportSignature                     () const;
+    std::string                                         getReportReturnType                    () const;
+    int                                                 getParameterCount                      () const;
+    int                                                 getEndLineNumber                       () const                { return endLineNumber;                        }
     int                                                 getFieldsModifiedCount                 () const                { return fieldsModifiedCount;             }
     int                                                 getLineNumber                          () const                { return lineNumber;                           }
     int                                                 getExternalFunctionCallsCount          () const                { return externalFunctionCallsCount;           }
@@ -174,6 +194,7 @@ public:
 
 private:
     std::string                                         withObjectNames                        (std::string) const;
+    std::vector<std::string>                            misreadVirtualSpecifiers               () const;
     std::string                                         withOwnType                            (std::string) const;
     void                                                findBoundParameter                     (const srcmlDocument&);
     void                                                findPropertyName                       (const srcmlDocument&);
@@ -250,8 +271,15 @@ private:
     std::vector<bodyText>                             expressionNames;                            // Names that the expressions of a method use
     std::vector<bodyText>                             expressionAssignments;                      // Names that the expressions of a method write
     std::vector<std::string>                          stereotypes;                                // Method stereotype(s)
-    std::vector<std::string>                          attributesOrAnnotations;                    // List of attributes (C#) or annotations (Java) 
-    std::vector<callModel>                            externalCalls;                              // External function calls + method calls + constructor calls
+    std::vector<std::string>                          attributesOrAnnotations;                    // Attributes of C# and C++, annotations of Java, and decorators of Python
+    std::vector<callModel>                            everyCall;                                  // Every call that the code makes, as findCalls() finds them before any call is sorted out or ignored
+    std::vector<callModel>                            dataMemberCalls;                            // Calls on data members, query methods included, such as items.add(x) and items.size()
+    std::vector<callModel>                            inheritedCalls;                             // Calls without an object of methods that an ancestor outside the archive may define, which read the object
+    variableUses                                      uses;                                       // Names of the data members, parameters, and globals that the code uses and writes
+    std::set<std::string>                             collaboratorTypes;                          // Types of other classes that the data members, parameters, locals, and writes of the function name
+    std::string                                       returnCollaboratorType;                     // Type of another class that the return type names, which confirmReturnTypeMacros() may change
+    std::vector<std::string>                          memberInitializers;                         // Names of a C++ member initializer list, as x of Point(int v) : x(v) { }
+    std::vector<std::string>                          dynamicParameterTypes;                      // Annotation of each parameter of a Python or JavaScript function, or _ without one, the object excluded
     std::vector<callModel>                            functionCalls;                              // List of function calls (e.g., foo() or bar::foo()) where ( foo ) is another method in the type ( bar )
     std::vector<callModel>                            methodCalls;                                // List of method calls (e.g., a.foo()) where ( a ) is a field in the type
     std::vector<callModel>                            newConstructorCalls;                        // List of constructor calls that uses the ( new ) operator whether the type or external types
@@ -290,6 +318,7 @@ private:
     bool                                              inConstantBody{false};                      // The body of an enum constant defines the method, which may override a method of the enum (Java)
     bool                                              unknownParent{false};                       // Its type has an ancestor outside the archive, which may declare any name that is no global of the unit of the function
     int                                               lineNumber{-1};                             // Line number of the method declaration (Requires --position)
+    int                                               endLineNumber{-1};                          // Line on which the function ends (Requires --position)
     int                                               fieldsModifiedCount{0};                     // Number of modified fields
     int                                               externalFunctionCallsCount{0};              // Number of function calls (e.g., foo()) where ( foo ) is a free function or a static method
     int                                               externalMethodCallsCount{0};                // Number of method calls (e.g., a.foo()) where ( a ) is an external object that are filtered (removed)

@@ -76,7 +76,7 @@ In the output archive `my_project.stereotypes.xml`, code elements (e.g., classes
 | `-e`, `--enum` | Stereotypes enums (Java) |
 | `-r`, `--csv-report` | Writes a CSV report of the stereotypes |
 | `-x`, `--txt-report` | Writes a text report of the stereotypes |
-| `-b`, `--verbose` | Writes a detailed CSV report (e.g., the calls of each function) and prints the settings in use |
+| `-b`, `--verbose` | Writes a detailed CSV report (e.g., the calls and the data members of each function) and prints the settings in use |
 | `-m`, `--comment` | Inserts a `// @stereotype <labels>` comment (`# @stereotype <labels>` in Python) before each stereotyped element |
 | `-d`, `--no-srcml-output`, `--srcmlOutput` | Writes no output archive, only the reports of `-r`, `-x`, or `-b` |
 | `-j`, `--threads` | Number of threads (default all available up to 8, at most 256) |
@@ -87,6 +87,9 @@ In the output archive `my_project.stereotypes.xml`, code elements (e.g., classes
 | `-q`, `--query-file` | File of extra methods whose calls leave the object unchanged (e.g., `size`) |
 | `-v`, `--version` | Prints the version |
 | `-h`, `--help` | Prints the options |
+
+> [!TIP]
+> The detailed report of `-b` lists, for each function, its calls, the data members, parameters, and globals that it uses and writes, and the objects that it creates. The scripts of Stereocode 1.0 read its first 22 columns unchanged, since these columns keep their names and their order. Its line numbers need an archive that `srcml --position` writes.
 
 ⚡ **Speed.** Stereocode annotates the 231 MB srcML archive of PowerShell 7.5.4 in about 5 s on its default of eight threads.
 

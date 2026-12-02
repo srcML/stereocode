@@ -14,8 +14,12 @@
  #include "rules/stereotype_classifier.hpp"
  #include "model/type_model.hpp"
 
+ #include <cstddef>
  #include <optional>
  #include <vector>
+
+ // The number of methods of a type that the type stereotype rules count
+ std::size_t countedMethods(const std::vector<functionModel>&);
  
  class stereotypeRules {
  public:

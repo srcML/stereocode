@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <ostream>
 #include <utility>
 
 namespace {
@@ -87,6 +88,21 @@ std::vector<std::string> userEntries::entriesOf(const std::string& language) con
 
 // Prints the entries for every language as [User-Defined]: and the entries of each section as, for example, [User-Defined C#]:
 //
+// Writes the entries of each language of a list in the order of the languages of srcML, each language on a line of its own and its entries
+// sorted, as the settings that -b prints
+//
+void printLanguageLists(std::ostream& out, const std::unordered_map<std::string, std::vector<std::string>>& lists) {
+    for (const sourceLanguage& language : sourceLanguages()) {
+        const auto found = lists.find(std::string(language.name));
+        if (found == lists.end()) continue;
+
+        std::vector<std::string> entries = found->second;
+        std::sort(entries.begin(), entries.end());
+        out << "\n[" << language.name << "]:";
+        for (const std::string& entry : entries) out << ' ' << entry;
+    }
+}
+
 void userEntries::print(std::ostream& out) const {
     std::vector<std::string> sections{""};
     for (const sourceLanguage& language : sourceLanguages()) sections.emplace_back(language.name);
@@ -94,8 +110,10 @@ void userEntries::print(std::ostream& out) const {
         const auto found = entries.find(section);
         if (found == entries.end()) continue;
 
+        std::vector<std::string> sorted(found->second.begin(), found->second.end());
+        std::sort(sorted.begin(), sorted.end());
         out << "\n[User-Defined" << (section.empty() ? "" : " " + section) << "]:";
-        for (const std::string& entry : found->second) out << ' ' << entry;
+        for (const std::string& entry : sorted) out << ' ' << entry;
     }
 }
 

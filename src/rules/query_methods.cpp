@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <vector>
 #include <string_view>
 
 namespace {
@@ -74,13 +75,11 @@ std::istream& operator>>(std::istream& in, queryMethods& methods) {
 //
 void queryMethods::outputQueryMethods() const {
     std::cerr << "---Query Methods---";
-    for (const auto& [language, methods] : defaultMethods) {
-        std::cerr << "\n[" << language << "]:";
-        for (const std::string& method : methods) std::cerr << ' ' << method;
-        const auto counted = countedMethods.find(language);
-        if (counted == countedMethods.end()) continue;
-        for (const auto& [method, arguments] : counted->second) std::cerr << ' ' << method << '/' << arguments;
-    }
+    std::unordered_map<std::string, std::vector<std::string>> lists;
+    for (const auto& [language, methods] : defaultMethods) lists[language].assign(methods.begin(), methods.end());
+    for (const auto& [language, methods] : countedMethods)
+        for (const auto& [method, arguments] : methods) lists[language].push_back(method + "/" + std::to_string(arguments));
+    printLanguageLists(std::cerr, lists);
     userMethods.print(std::cerr);
     std::cerr << "\n\n";
 }

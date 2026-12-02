@@ -13,6 +13,7 @@
 #include "archive/srcml_namespaces.hpp"
 
 #include <cctype>
+#include <cstdlib>
 #include <stdexcept>
 #include <vector>
 
@@ -21,6 +22,16 @@
 bool isSrcElement(const xmlNode* node, std::string_view name) {
     return node && node->type == XML_ELEMENT_NODE && node->ns && xmlStrEqual(node->ns->href, BAD_CAST srcNamespace) &&
            name == reinterpret_cast<const char*>(node->name);
+}
+
+// Gets the line on which an element starts or ends, given start or end, from the positions of srcml --position, or -1 without them
+//
+int lineOf(const xmlNode* node, std::string_view edge) {
+    xmlChar* position = node ? xmlGetNsProp(node, BAD_CAST std::string(edge).c_str(), BAD_CAST positionNamespace) : nullptr;
+    if (!position) return -1;
+    const int line = std::atoi(reinterpret_cast<const char*>(position));
+    xmlFree(position);
+    return line > 0 ? line : -1;
 }
 
 // Tells whether a node is the TypeScript element with a name, such as ts:interface

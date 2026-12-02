@@ -25,6 +25,7 @@ class specifiers;
 class primitives {
 public:
     bool                 isNonPrimitive           (variableModel&, const std::string&, const std::string&, const specifiers&) const;
+    std::string          firstNonPrimitive        (const std::string&, const std::string&, const specifiers&) const;
     bool                 isPrimitive              (const std::string&, const std::string&) const;
     void                 initializePrimitivesList ();
     void                 outputPrimitives         () const;

@@ -65,7 +65,7 @@ int main (int argc, char const *argv[]) try {
     app.add_flag  ("-t,--struct",              settings.structs,                 "Stereotypes structs (C, C++, and C#)");
     app.add_flag  ("-r,--csv-report",          settings.csvReport,               "Writes a CSV report of the stereotypes");
     app.add_flag  ("-x,--txt-report",          settings.txtReport,               "Writes a text report of the stereotypes");
-    app.add_flag  ("-b,--verbose",             settings.verboseReport,           "Writes a detailed CSV report (e.g., the calls of each function) and prints the settings in use");
+    app.add_flag  ("-b,--verbose",             settings.verboseReport,           "Writes a detailed CSV report (e.g., the calls and the data members of each function) and prints the settings in use");
     app.add_flag  ("-d,--no-srcml-output,--srcmlOutput", settings.disableSrcmlOutput, "Writes no output archive, only the reports of -r, -x, or -b");
     app.add_flag  ("-m,--comment",             settings.comments,                "Inserts a // @stereotype <labels> comment (# @stereotype <labels> in Python) before each stereotyped element");
     app.set_version_flag("-v,--version",       "Stereocode v" STEREOCODE_VERSION, "Prints the version");

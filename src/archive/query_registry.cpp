@@ -184,6 +184,7 @@ namespace {
                                         "not(preceding-sibling::node()[1]/self::text()[contains(., '*') or contains(., '&')])]";
 
         languageMarkup markup;
+        markup.annotation          = "attribute";
         markup.typeKinds           = {{"self::src:class", nullptr}, {"self::src:struct", &options::structs}, {"self::src:union", &options::unions}};
         markup.namedType           = "src:name or " + typedefName;
         // The types in a body of code are local types, and the types in an anonymous type have no qualified name
@@ -691,17 +692,26 @@ namespace {
         set(query::methodName,              method + "/src:name");
         set(query::methodParameterList,     method + "/src:parameter_list");
         set(query::constructorOrDestructor, "/src:unit/*[" + isOneOf(markup.constructorElements) + "]");
-        set(query::methodSpecifiers,        function + "/src:type/src:specifier");
-        if (!markup.annotation.empty()) set(query::methodAttributes, function + "/src:" + markup.annotation);
+        // A constructor or a destructor has its specifiers outside a type, as public of public Point() { }, as do override and final of
+        // a C++ function, as in int f() override { }
+        set(query::methodSpecifiers,        function + "/src:type/src:specifier | " + function + "/src:specifier | /src:unit/*[" +
+                                            isOneOf(markup.constructorElements) + "]/src:specifier");
+        if (!markup.annotation.empty()) set(query::methodAttributes, method + "/src:" + markup.annotation);
         if (markup.constMethods)        set(query::constMethod,      function + "/src:specifier[.='const']");
         // A trailing return type, as in auto f() -> int, is the last type of the function, and its annotations name no type
         set(query::returnType,              function + "/src:type[last()]/descendant::text()[not(ancestor::src:parameter_list) and not(ancestor::src:annotation)]");
         set(query::returnTypeName,          function + "/src:type[last()]/src:name");
         // A parameter that points to a function is a function declaration, as void (*callback)() is
-        set(query::parameterDeclaration,    function + "/src:parameter_list/src:parameter/*[self::src:decl or self::src:function_decl]");
+        // The code of a constructor or a destructor gives facts that only the verbose report reads, while the members that a C++ member
+        // initializer list names, as x of Point(int v) : x(v) { }, are written
+        textList codeElements{"function"};
+        codeElements.insert(codeElements.end(), markup.constructorElements.begin(), markup.constructorElements.end());
+        const std::string code = "/src:unit/*[" + isOneOf(codeElements) + "]";
+        set(query::memberInitializer,       "/src:unit/src:constructor/src:member_init_list/src:call/src:name");
+        set(query::parameterDeclaration,    code + "/src:parameter_list/src:parameter/*[self::src:decl or self::src:function_decl]");
 
         // Bodies, of which a C++ function-try-block, as in void f() try { } catch (...) { }, holds the block and the handlers in a try element
-        const std::string body = function + "/*[self::src:block or self::src:try]/descendant::";
+        const std::string body = code + "/*[self::src:block or self::src:try]/descendant::";
         // The code of a member that srcML nests in the function is no code of the function. The test walks the ancestors, so it comes after
         // the other tests of a step, or as ownCode at the end of a path whose later steps reach no member
         textList misplaced;
@@ -812,7 +822,7 @@ namespace {
         set(query::newAssignedVariable,  body + "src:decl_stmt/src:decl[src:init/src:expr/*[" + creationStart + "]]/src:name" + ownCode + " | " +
                                          body + "src:expr_stmt/src:expr[*[" + creationStart + "]]/src:name" + ownCode);
         const std::string statements = "src:block/src:block_content[1][*[not(self::src:comment)][1]]";
-        set(query::nonCommentStatements, function + "/" + statements + " | " + function + "/src:try/" + statements);
+        set(query::nonCommentStatements, code + "/" + statements + " | " + code + "/src:try/" + statements);
         // The object itself passed to a constructor or a factory call, as this of new A(this) or of new A(*this), reads no state of the object
         // The constructor of a local takes the object the same way, as in Binder binder(*this);
         const std::string selfArgument = "parent::src:expr[count(*) = 1 or (count(*) = 2 and *[1][self::src:operator='*'])]"

@@ -19,13 +19,14 @@
 
 // The CSV reports of the types and of the free functions, which replace their files only when complete
 // A type without methods has a row of its own, and the rows follow the order of the input archive
+// The verbose report keeps the 22 columns of Stereocode 1.0 in their order and adds the further facts of each type and function after them
 //
 class csvReports {
 public:
                                 csvReports          (const std::string&, bool, bool);
 
     void                        writeTypes          (const std::vector<const typeModel*>&);
-    void                        writeFreeFunctions  (const std::vector<functionModel>&);
+    void                        writeFreeFunctions  (const std::vector<functionModel>&, const std::vector<typeModel>&);
     void                        close               ();
     void                        publish             ();
 private:
