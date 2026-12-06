@@ -10,6 +10,8 @@
 #ifndef SRCML_NAMESPACES_HPP
 #define SRCML_NAMESPACES_HPP
 
+namespace stereocode {
+
 // Namespace of the srcML elements
 inline constexpr const char* srcNamespace        = "http://www.srcML.org/srcML/src";
 
@@ -19,5 +21,7 @@ inline constexpr const char* typeScriptNamespace = "http://www.srcML.org/srcML/T
 // Namespace of the stereotype attribute in the srcML output
 inline constexpr const char* stereotypeNamespace = "http://www.srcML.org/srcML/stereotype";
 inline constexpr const char* positionNamespace   = "http://www.srcML.org/srcML/position";
+
+}  // namespace stereocode
 
 #endif

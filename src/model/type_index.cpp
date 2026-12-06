@@ -16,6 +16,8 @@
 #include <unordered_set>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Gets the key of a name in a language
     //
@@ -401,3 +403,5 @@ std::optional<std::size_t> typeIndex::aliasOf(const typeReference& reference, st
     if (typed && aliasMatches.depth <= typeMatches.depth) return std::nullopt;
     return firstOf(pick(aliases, aliasMatches, reference));
 }
+
+}  // namespace stereocode

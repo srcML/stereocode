@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 namespace {
     // The access syntax of a language
     //
@@ -79,3 +81,5 @@ std::optional<memberAccess> splitMemberAccess(const std::string& expression, con
     }
     return std::nullopt;
 }
+
+}  // namespace stereocode

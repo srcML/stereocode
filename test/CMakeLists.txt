@@ -44,11 +44,33 @@ add_script_checks(integration options CHECKS version_without_input rejected_argu
 add_script_checks(integration input CHECKS no_filename no_language invalid_input damaged_input archive_without_code damaged_markup
                                            escape_in_expression declaration_pairs long_expression labeled_input)
 add_script_checks(integration output CHECKS output_is_input unwritable_output position_archive destructor_position)
+add_script_checks(integration standard_streams CHECKS standard_input standard_output report_names invalid_standard_input)
 add_script_checks(integration reports CHECKS free_function_csv csv_without_srcml_output csv_beside_output csv_type_rows verbose_csv
-                                             verbose_csv_details verbose_csv_facts txt_report)
+                                             verbose_csv_details verbose_csv_facts txt_report json_report json_facts json_text)
 add_script_checks(integration types CHECKS nested_types python_local_code unlabeled_enums anonymous_class_objects typedef_types csharp_property
                                            large_class_threshold return_type_macros)
 add_script_checks(integration threads CHECKS thread_counts)
+
+# These checks close a stream, make a named pipe, and limit the size of a file through the shell
+if(UNIX)
+    add_script_checks(integration standard_streams CHECKS closed_standard_error named_pipe_input)
+    add_script_checks(integration output CHECKS output_cut_off)
+endif()
+
+# The C program that uses the installed library takes the C compiler beside the C++ compiler, such as clang beside clang++
+get_filename_component(CXX_COMPILER_NAME "${CMAKE_CXX_COMPILER}" NAME)
+get_filename_component(CXX_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+string(REPLACE "clang++" "clang" C_COMPILER_NAME "${CXX_COMPILER_NAME}")
+string(REPLACE "g++" "gcc" C_COMPILER_NAME "${C_COMPILER_NAME}")
+string(REPLACE "c++" "cc" C_COMPILER_NAME "${C_COMPILER_NAME}")
+if(EXISTS "${CXX_COMPILER_DIR}/${C_COMPILER_NAME}" AND (MSVC OR NOT C_COMPILER_NAME STREQUAL CXX_COMPILER_NAME))
+    add_script_checks(integration library CHECKS installed_package
+                      DEFINE -DBUILD_DIR=${PROJECT_BINARY_DIR} -DCONSUMER_DIR=${CMAKE_CURRENT_SOURCE_DIR}/integration/library_consumer
+                             -DGENERATOR=${CMAKE_GENERATOR} -DCONFIG=$<CONFIG> -DC_COMPILER=${CXX_COMPILER_DIR}/${C_COMPILER_NAME}
+                             -DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DSHARED_LIBRARY=$<BOOL:${BUILD_SHARED_LIBS}>)
+else()
+    message(STATUS "Test of the installed library skipped: no C compiler beside ${CMAKE_CXX_COMPILER}")
+endif()
 
 # The preloaded library makes std::thread::hardware_concurrency() return 0, which glibc allows
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

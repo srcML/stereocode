@@ -28,6 +28,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 namespace {
     // Adds the parts of the name of a namespace or a package in front of a scope
     //
@@ -679,3 +681,5 @@ unitModels findUnitModels(queryEngine& engine, const languageTables& tables, std
     else findFunctionsOutsideTypes(unit, models);
     return models;
 }
+
+}  // namespace stereocode

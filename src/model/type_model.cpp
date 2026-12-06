@@ -23,6 +23,8 @@
 #include <iterator>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Gets the name of a C# property with the parameter types of an indexer, such as Count or this(int), which tells it from the other properties of its type
     //
@@ -713,38 +715,4 @@ std::string typeModel::getStereotypesString() const {
     return stereotypesString;
 }
 
-// Gets the parent types as a single string
-//
-std::string typeModel::getParentsString(bool isInherited) const {
-    std::string parentsString;
-    if (!isInherited) {
-        for (const auto& s : parentNames) {
-            if (!parentsString.empty()) parentsString += " ";
-            parentsString += s[3];
-        }
-    }
-    else {
-        for (const auto& s : inheritedParentNames) {
-            if (!parentsString.empty()) parentsString += " ";
-            parentsString += s[3];
-        }
-    }
-    return parentsString;
-}
-
-
-
-// Gets the inherited method signatures and inherited method declaration signatures as a single string
-//
-std::string typeModel::getInheritedMethodSignaturesString() const {
-    std::string methodsignature;
-    for (const std::pair<std::string, std::string> &s : inheritedMethodSignatures) {
-        if (!methodsignature.empty()) methodsignature += " ";
-        methodsignature += s.first + s.second;
-    }
-    for (const std::pair<std::string, std::string> &s : inheritedDeclMethodSignatures) {
-        if (!methodsignature.empty()) methodsignature += " ";
-        methodsignature += s.first + s.second;
-    }
-    return methodsignature;
-}
+}  // namespace stereocode

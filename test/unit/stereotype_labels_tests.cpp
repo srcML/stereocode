@@ -13,6 +13,8 @@
 #include <set>
 #include <string>
 
+using namespace stereocode;
+
 TEST_CASE("each stereotype has its own name and is found again by that name") {
     std::set<std::string> names;
     for (int i = 0; i <= static_cast<int>(stereotype::literal); ++i) {

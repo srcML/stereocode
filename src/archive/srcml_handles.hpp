@@ -14,6 +14,8 @@
 
 #include <memory>
 
+namespace stereocode {
+
 // Closes and frees an archive
 //
 struct archiveDeleter {
@@ -38,5 +40,7 @@ using transformResultPtr = std::unique_ptr<srcml_transform_result, transformResu
 
 archivePtr createArchive ();
 void       checkStatus   (int, const char*);
+
+}  // namespace stereocode
 
 #endif

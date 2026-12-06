@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <iterator>
 
+namespace stereocode {
+
 namespace {
     // Names in the order of the stereotype enumerators
     constexpr std::string_view STEREOTYPE_NAMES[] = {
@@ -49,3 +51,5 @@ std::string typeStereotypeName(stereotype s, const std::string& structure) {
         name += "-" + structure;
     return name;
 }
+
+}  // namespace stereocode

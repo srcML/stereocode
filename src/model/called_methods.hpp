@@ -21,6 +21,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace stereocode {
+
 // The methods of the run that the calls of a method to the object itself and on its fields may reach
 // The methods of the run follow the order of their types, with the methods of each type in their order
 //
@@ -65,5 +67,7 @@ private:
     std::vector<std::string>                                                languages;      // Language of each type
     std::vector<std::string>                                                genericNames;   // Name of each type with its generic parameters reduced to commas, as Map<,>
 };
+
+}  // namespace stereocode
 
 #endif

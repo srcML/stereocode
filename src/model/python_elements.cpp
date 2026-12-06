@@ -21,6 +21,8 @@
 #include <unordered_set>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Tells whether a character can be part of a name
     //
@@ -306,3 +308,5 @@ std::string moduleNameOf(const std::string& fileName) {
     if (path.size() > package.size() && path.compare(path.size() - package.size(), package.size(), package) == 0) path.erase(path.size() - package.size());
     return path.substr(path.rfind('/') + 1);
 }
+
+}  // namespace stereocode

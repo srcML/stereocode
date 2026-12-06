@@ -21,6 +21,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 // A pool of worker threads that runs jobs in any order and gives their results in the order of submission
 // A job gets the number of its worker, from 0, for state of its own, and one thread submits the jobs and takes the results
 //
@@ -138,5 +140,7 @@ void orderedPool<Result>::stop() noexcept {
     for (std::thread& worker : workers)
         if (worker.joinable()) worker.join();
 }
+
+}  // namespace stereocode
 
 #endif

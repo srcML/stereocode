@@ -10,6 +10,8 @@
 #include "doctest.h"
 #include "archive/source_language.hpp"
 
+using namespace stereocode;
+
 TEST_CASE("the languages with declarations write a line comment with // and have none of the traits of a dynamic language") {
     for (const char* name : {"C++", "C#", "Java"}) {
         CAPTURE(name);

@@ -15,12 +15,14 @@
 
 #include <cstddef>
 #include <iomanip>
-#include <iostream>
+#include <ostream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+
+namespace stereocode {
 
 // Takes the method threshold of -l for large types, or nothing to compute the threshold from the types of the run
 //
@@ -193,9 +195,9 @@ void stereotypeRules::computeFreeFunctionStereotypes(std::vector<functionModel>&
     }
 }
 
-// Prints the number of methods that a large type exceeds in the run, after computeTypeStereotypes()
+// Writes the number of methods that a large type exceeds in the run, after computeTypeStereotypes()
 //
-void stereotypeRules::outputLargeClassThreshold() const {
+void stereotypeRules::outputLargeClassThreshold(std::ostream& out) const {
     std::ostringstream description;
     if (largeClassThreshold) {
         description << "More than " << *largeClassThreshold << " methods, as given with -l";
@@ -206,5 +208,7 @@ void stereotypeRules::outputLargeClassThreshold() const {
         if (thresholdOverClasses) description << " of the methods per class over the " << methodSummary.types << " classes of the run, rounded down";
         else                      description << " of the methods per type over the " << methodSummary.types << " labeled types of the run, which has no class, rounded down";
     }
-    std::cerr << "---Large-Class Threshold---\n" << description.str() << "\n\n";
+    out << "---Large-Class Threshold---\n" << description.str() << "\n\n";
 }
+
+}  // namespace stereocode

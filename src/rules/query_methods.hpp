@@ -17,6 +17,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace stereocode {
+
 // The query methods, such as size or ToString, whose calls on a data member read the data member without changing it
 //
 class queryMethods {
@@ -26,7 +28,7 @@ public:
     bool                    isRootAccessor          (const std::string&, int, const std::string&) const;
     bool                    isRootFunction          (const std::string&, int, const std::string&) const;
     void                    initializeQueryMethods  ();
-    void                    outputQueryMethods      () const;
+    void                    outputQueryMethods      (std::ostream&) const;
 
     friend std::istream&    operator>>              (std::istream&, queryMethods&);
 private:
@@ -36,5 +38,7 @@ private:
     std::unordered_map<std::string, std::unordered_map<std::string, int>> rootFunctions;   // Static methods of the root class of each language, with their numbers of arguments
     userEntries                                                        userMethods;        // Query methods of the user, for every language or for the language of a section
 };
+
+}  // namespace stereocode
 
 #endif

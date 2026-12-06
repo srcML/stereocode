@@ -5,7 +5,7 @@
 #
 # This file is part of the Stereocode application.
 #
-# The build of Stereocode: the analysis library, the program, its install rule, and the tests
+# The build of Stereocode: the library, the program, the install rules with the CMake package, and the tests
 
 # Supports any version of CMake >= specified, with the policies of the newest version named
 cmake_minimum_required(VERSION 3.20...3.28)
@@ -47,15 +47,38 @@ file(GLOB_RECURSE STEREOCODE_SOURCES CONFIGURE_DEPENDS
 )
 list(REMOVE_ITEM STEREOCODE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/stereocode.cpp")
 
-# The analysis library (target) holds every source file but the main function, so the program and the unit tests link the same code
-add_library(stereocode_lib STATIC ${STEREOCODE_SOURCES})
+# The library libstereocode (target) holds every source file but the main function, so the program, the unit tests, and other tools link the same code
+# It is a static library unless BUILD_SHARED_LIBS is ON
+include(GNUInstallDirs)
+add_library(stereocode_lib ${STEREOCODE_SOURCES})
+# The static library holds position-independent code, so that it also links into a shared library, such as an extension module
+# A shared library on Windows exports every function, since stereocode.h marks none for export
+set_target_properties(stereocode_lib PROPERTIES
+    EXPORT_NAME LibStereocode
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    POSITION_INDEPENDENT_CODE ON
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
+)
+# The library file is libstereocode on every system, where Windows adds no lib prefix on its own
+if(WIN32)
+    set_target_properties(stereocode_lib PROPERTIES OUTPUT_NAME libstereocode)
+else()
+    set_target_properties(stereocode_lib PROPERTIES OUTPUT_NAME stereocode)
+endif()
 
-# Include directories (Quotes for paths that contain a space)
-target_include_directories(stereocode_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/src")
+# stereocode_version_string() and the JSON report give the version
+target_compile_definitions(stereocode_lib PRIVATE STEREOCODE_VERSION="${PROJECT_VERSION}")
+
+# Include directories (Quotes for paths that contain a space), where a tool that uses the installed library sees only stereocode.h
+target_include_directories(stereocode_lib PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+)
 
 # The stereocode application (target)
 add_executable(stereocode src/stereocode.cpp)
-target_compile_definitions(stereocode PRIVATE STEREOCODE_VERSION="${PROJECT_VERSION}")
 target_link_libraries(stereocode PRIVATE stereocode_lib)
 
 # For srcML v1.1+
@@ -64,6 +87,7 @@ find_package(srcML QUIET)
 
 if (srcML_FOUND)
     target_link_libraries(stereocode_lib PUBLIC srcML::LibsrcML)
+    set(STEREOCODE_FIND_SRCML "find_dependency(srcML)")
 else() # Manual search for headers and libs
     message(STATUS "srcML config not found. Attempting manual search for libs...")
     set(ROOT_DIR $ENV{SystemDrive}) # Windows could be on D:/ ... etc
@@ -117,7 +141,7 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(STEREOCODE_WARNINGS -Wall -Wextra -pedantic -Wshadow-all -Wunused -Wno-trigraphs)
 endif()
-target_compile_options(stereocode_lib PUBLIC ${STEREOCODE_WARNINGS})
+target_compile_options(stereocode_lib PUBLIC "$<BUILD_INTERFACE:${STEREOCODE_WARNINGS}>")
 
 # AddressSanitizer and UndefinedBehaviorSanitizer turn leaks and undefined behavior into test failures
 option(STEREOCODE_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang)" OFF)
@@ -131,8 +155,20 @@ if(STEREOCODE_SANITIZE)
     target_compile_options(stereocode_lib PUBLIC $<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>)
 endif()
 
-# cmake --install <build folder> copies the program to bin/ of CMAKE_INSTALL_PREFIX
+# cmake --install <build folder> copies the program, the library, stereocode.h, and the CMake package to CMAKE_INSTALL_PREFIX
+# A tool then finds the library with find_package(Stereocode) and links the target Stereocode::LibStereocode
+include(CMakePackageConfigHelpers)
+set(STEREOCODE_PACKAGE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/Stereocode")
+get_target_property(STEREOCODE_LIBRARY_TYPE stereocode_lib TYPE)
 install(TARGETS stereocode)
+install(TARGETS stereocode_lib EXPORT StereocodeTargets)
+install(FILES include/stereocode.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(EXPORT StereocodeTargets NAMESPACE Stereocode:: DESTINATION "${STEREOCODE_PACKAGE_DIR}")
+configure_package_config_file(cmake/StereocodeConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/StereocodeConfig.cmake"
+    INSTALL_DESTINATION "${STEREOCODE_PACKAGE_DIR}")
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/StereocodeConfigVersion.cmake" COMPATIBILITY SameMajorVersion)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/StereocodeConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/StereocodeConfigVersion.cmake"
+    DESTINATION "${STEREOCODE_PACKAGE_DIR}")
 
 # The stereotype cases and the system tests need the srcml program, and a run that must hold every test stops without it
 option(STEREOCODE_REQUIRE_SRCML "Stop the configuration when the srcml program for the tests is missing" OFF)

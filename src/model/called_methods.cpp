@@ -19,6 +19,8 @@
 #include <unordered_set>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Gets the name of the method that a call on a data member names after its last access operator, where the symbols of an operator
     // function belong to its name, as in operator>> of out.operator>>
@@ -264,3 +266,5 @@ std::vector<std::size_t> calledMethods::reachedMethods(const std::vector<std::si
     const bool otherDeclared = std::any_of(declaredTypes.begin(), declaredTypes.end(), [callerTypes](const std::string& types) { return types != *callerTypes; });
     return otherDeclared || unknownParent ? std::vector<std::size_t>{} : taking;
 }
+
+}  // namespace stereocode

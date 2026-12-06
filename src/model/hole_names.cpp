@@ -11,6 +11,8 @@
 
 #include <cctype>
 
+namespace stereocode {
+
 namespace {
     // Tells whether a character can be part of a name, where a name of JavaScript may hold $ and start with #
     //
@@ -62,3 +64,5 @@ void addHoleNames(const std::string& code, const std::unordered_set<std::string>
         }
     }
 }
+
+}  // namespace stereocode

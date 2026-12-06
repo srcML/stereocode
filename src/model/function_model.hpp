@@ -24,6 +24,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace stereocode {
+
 struct languageTables;
 struct boundValue;
 class srcmlDocument;
@@ -147,8 +149,8 @@ public:
     const std::unordered_set<std::string>&              getStaticHolders                       () const                { return staticHolders;                        }
     const std::vector<memberWrite>&                     getWrittenMembers                      () const                { return writtenMembers;                       }
     std::string                                         getStereotypesString                   () const;
-    std::string                                         getSpecifiersString                    () const;
-    std::string                                         getAttributesOrAnnotationsString       () const;
+    std::vector<std::string>                            getReportSpecifiers                    () const;
+    std::vector<std::string>                            getReportAttributes                    () const;
     std::string                                         getReturnTypeParsed                    () const;
     std::set<std::string>                               getCollaboratorTypes                   () const;
     std::string                                         getReportName                          () const;
@@ -324,5 +326,7 @@ private:
     int                                               externalMethodCallsCount{0};                // Number of method calls (e.g., a.foo()) where ( a ) is an external object that are filtered (removed)
     int                                               nonCommentStatementsCount{0};               // Number of non-comment statements 
 };
+
+}  // namespace stereocode
 
 #endif

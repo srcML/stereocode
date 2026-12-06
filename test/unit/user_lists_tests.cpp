@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+using namespace stereocode;
+
 using entries = std::vector<std::string>;
 
 namespace {

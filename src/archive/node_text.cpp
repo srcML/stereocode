@@ -17,6 +17,8 @@
 #include <memory>
 #include <stdexcept>
 
+namespace stereocode {
+
 namespace {
     // Known defect: libsrcml reads the srcML of a result without XML_PARSE_HUGE, so its source code ends at the 258th level of elements
     constexpr int sourceDepthLimit = 257;
@@ -107,3 +109,5 @@ std::string unparsedSourceOf(const xmlNode* node) {
     const xmlChar* converted = xmlBufferContent(buffer.get());
     return converted ? reinterpret_cast<const char*>(converted) : "";
 }
+
+}  // namespace stereocode

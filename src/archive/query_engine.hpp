@@ -19,6 +19,8 @@
 #include <memory>
 #include <string>
 
+namespace stereocode {
+
 // Frees the result of an XPath evaluation
 //
 struct xpathObjectDeleter {
@@ -63,5 +65,7 @@ private:
     std::array<std::array<std::unique_ptr<xmlXPathCompExpr, compiledXPathDeleter>, queryCount>, languageCount> compiled;  // Null where a language has no such query
     std::unique_ptr<xmlXPathContext, xpathContextDeleter>                                                     context;
 };
+
+}  // namespace stereocode
 
 #endif

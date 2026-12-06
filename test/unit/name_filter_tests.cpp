@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+using namespace stereocode;
+
 namespace {
     // Gets the four forms of a name that nameFilter gives
     //

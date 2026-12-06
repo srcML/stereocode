@@ -20,6 +20,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace stereocode {
+
 // The place of a type, which name lookups compare with the names that the code writes
 //
 struct indexedType {
@@ -102,5 +104,7 @@ private:
     std::unordered_map<std::string, std::vector<std::size_t>>   aliasesByName;  // Positions of the aliases by language and name
     std::unordered_map<int, std::vector<typeImport>>            imports;        // Imports of each unit, with those that hold in every unit under -1
 };
+
+}  // namespace stereocode
 
 #endif

@@ -10,8 +10,10 @@
 #include "rules/calls.hpp"
 #include "archive/source_language.hpp"
 
-#include <iostream>
+#include <ostream>
 #include <vector>
+
+namespace stereocode {
 
 // Checks if the name of a call, or a qualified part of the name that ends it, is ignored
 // For example, System.Console.WriteLine is ignored through Console.WriteLine, and std::exit through exit
@@ -53,15 +55,15 @@ std::istream& operator>>(std::istream& in, calls& calls)  {
     return in >> calls.userIgnoredCallsList;
 }
 
-// Outputs the list of ignorable calls to stderr for debugging purposes
+// Writes the list of ignorable calls in use
 //
-void calls::outputIgnorableCalls() const {
-    std::cerr<<"---Ignored Calls---";
+void calls::outputIgnorableCalls(std::ostream& out) const {
+    out<<"---Ignored Calls---";
     std::unordered_map<std::string, std::vector<std::string>> lists;
     for (const auto& [language, entries] : ignoredCallsList) lists[language].assign(entries.begin(), entries.end());
-    printLanguageLists(std::cerr, lists);
-    userIgnoredCallsList.print(std::cerr);
-    std::cerr << "\n\n";
+    printLanguageLists(out, lists);
+    userIgnoredCallsList.print(out);
+    out << "\n\n";
 }
 
 // Specific calls to ignore are used based on unit language
@@ -80,3 +82,5 @@ void calls::initializeIgnorableCalls() {
     ignoredCallsList.insert({"JavaScript", {"console.log","console.error","console.warn","console.info","console.debug","console.trace","process.exit","alert",
                                             "require"}});
 }
+
+}  // namespace stereocode

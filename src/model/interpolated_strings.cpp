@@ -16,6 +16,8 @@
 #include <functional>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Tells whether a character can start a name, which may hold letters beyond ASCII
     //
@@ -269,3 +271,5 @@ interpolatedString readInterpolatedString(const xmlNode* start) {
     string.closingNode = leafAt(closing->second, end - 1 - closing->first);
     return string;
 }
+
+}  // namespace stereocode

@@ -15,6 +15,8 @@
 #include <cctype>
 #include <utility>
 
+namespace stereocode {
+
 // Quotes a field of a CSV report, where the outer quotes hold commas and a doubled quote stands for a quote of the field,
 // and each run of whitespace, line breaks included, becomes one space
 //
@@ -241,3 +243,5 @@ std::string HELPERS::conversionTypeOf(const std::string& functionName) {
     const std::size_t last  = functionName.find_last_not_of(" \t\r\n");
     return first == std::string::npos ? "" : functionName.substr(first, last - first + 1);
 }
+
+}  // namespace stereocode

@@ -12,6 +12,8 @@
 
 #include <string>
 
+namespace stereocode {
+
 // Used to store fields (data members), locals, parameters, and globals
 // auto-properties are also stored and treated as fields
 //
@@ -50,5 +52,7 @@ private:
     bool        nonPrimitive         {false};        // True if variable is non-primitive and is of same type as the type (e.g., class) it belongs to
     bool        event                {false};        // True if the field is a C# event, whose delegate no call changes
 };
+
+}  // namespace stereocode
 
 #endif

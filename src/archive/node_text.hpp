@@ -16,8 +16,12 @@
 
 // The text of a node of a srcML document, as libsrcml gives it for the unit of a query result
 
+namespace stereocode {
+
 std::string sourceOf            (const xmlNode*);
 std::string srcmlOf             (xmlNode*);
 std::string unparsedSourceOf    (const xmlNode*);
+
+}  // namespace stereocode
 
 #endif

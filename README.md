@@ -9,6 +9,8 @@ A stereotype is a short label for the role of a code element (e.g., a method or 
 > [!TIP]
 > The [wiki](https://github.com/srcML/stereocode/wiki) defines every method, class, and free-function stereotype with its rules and examples.
 >
+> [Downstream Tools](https://github.com/srcML/stereocode/wiki/Downstream-Tools) gives every member of the report of `-n` and every function of the library.
+>
 > [Developer Notes](https://github.com/srcML/stereocode/wiki/Developer-Notes) lists the developers, the history, and the citation of Stereocode.
 
 ## 📦 Requirements
@@ -24,7 +26,7 @@ git clone https://github.com/srcML/stereocode.git  # download the source code
 cd stereocode                                      # go into the source folder
 cmake -B build -DCMAKE_BUILD_TYPE=Release          # configure a release build
 cmake --build build                                # compile build/stereocode
-cmake --install build                              # copy stereocode to the system (e.g., /usr/local/bin)
+cmake --install build                              # copy stereocode and its library to the system (e.g., /usr/local)
 ```
 
 ## 🐳 Docker
@@ -64,11 +66,27 @@ In the output archive `my_project.stereotypes.xml`, code elements (e.g., classes
 > [!NOTE]
 > srcML parses `.h` files as C by default. A C++ class in such a header then gets no class markup. The option `--register-ext h=C++` of `srcml` parses these headers as C++.
 
+### Pipelines and queries
+
+Stereocode also runs as one step in a pipeline of srcML tools. A run without an input archive accepts the archive on standard input and writes the annotated archive to standard output. With an input file, the option `-o -` sends the annotated archive to standard output as well.
+
+```bash
+srcml --register-ext h=C++ my_project | build/stereocode -f > annotated.xml  # convert and annotate in one pipeline
+```
+
+A later step of the pipeline can query the stereotypes with XPath. The stereotypes are attributes in the namespace `http://www.srcML.org/srcML/stereotype`, which a query binds to a prefix such as `st`. An element with several stereotypes lists them in one attribute, separated by spaces.
+
+```bash
+srcml my_project | build/stereocode \
+  | srcml --xmlns:st=http://www.srcML.org/srcML/stereotype \
+          --xpath "//src:function[contains(concat(' ', @st:stereotype, ' '), ' get ')]/src:name"  # list the names of the get methods
+```
+
 ### Options
 
 | Option | Description |
 |---|---|
-| `-o`, `--output-file` | Output archive (default `<input>.stereotypes.xml`) |
+| `-o`, `--output-file` | Output archive or `-` for standard output (default `<input>.stereotypes.xml` or, for standard input, standard output) |
 | `-f`, `--free-function` | Stereotypes free functions and static methods |
 | `-t`, `--struct` | Stereotypes structs (C, C++, and C#) |
 | `-i`, `--interface` | Stereotypes interfaces (C#, Java, and TypeScript) |
@@ -77,8 +95,9 @@ In the output archive `my_project.stereotypes.xml`, code elements (e.g., classes
 | `-r`, `--csv-report` | Writes a CSV report of the stereotypes |
 | `-x`, `--txt-report` | Writes a text report of the stereotypes |
 | `-b`, `--verbose` | Writes a detailed CSV report (e.g., the calls and the data members of each function) and prints the settings in use |
+| `-n`, `--json-report` | Writes a JSON report of the stereotypes and the facts of each type and function to a file or, with `-`, to standard output |
 | `-m`, `--comment` | Inserts a `// @stereotype <labels>` comment (`# @stereotype <labels>` in Python) before each stereotyped element |
-| `-d`, `--no-srcml-output`, `--srcmlOutput` | Writes no output archive, only the reports of `-r`, `-x`, or `-b` |
+| `-d`, `--no-srcml-output`, `--srcmlOutput` | Writes no output archive, only the reports of `-r`, `-x`, `-b`, or `-n` |
 | `-j`, `--threads` | Number of threads (default all available up to 8, at most 256) |
 | `-l`, `--large-class` | Method count above which a type can be a `large-class` (default mean plus standard deviation over all types) |
 | `-p`, `--primitive-file` | File of extra types that count as primitive (e.g., a typedef of `int`) |
@@ -92,6 +111,75 @@ In the output archive `my_project.stereotypes.xml`, code elements (e.g., classes
 > The detailed report of `-b` lists, for each function, its calls, the data members, parameters, and globals that it uses and writes, and the objects that it creates. The scripts of Stereocode 1.0 read its first 22 columns unchanged, since these columns keep their names and their order. Its line numbers need an archive that `srcml --position` writes.
 
 ⚡ **Speed.** Stereocode annotates the 231 MB srcML archive of PowerShell 7.5.4 in about 5 s on its default of eight threads.
+
+### JSON report
+
+The option `-n` writes the stereotypes and the facts of the detailed report as one JavaScript Object Notation (JSON) document. Each type lists its methods with their facts in the types of JSON, such as an array for the data members that a method writes and a number for its line. A fact that the archive lacks is `null`, such as a line number in an archive that `srcml` wrote without `--position`.
+
+```bash
+srcml --position my_project | build/stereocode -f -d -n - > facts.json  # write only the JSON report
+```
+
+This example shows some members of the report of one class. The member `unit` gives the position of a unit in the input archive, with one for the first unit. Within that unit, the member `xpath` selects the element.
+
+```json
+{
+  "stereocode_version": "2.0.0",
+  "schema_version": 1,
+  "types": [
+    {
+      "name": "A",
+      "kind": "class",
+      "stereotypes": ["data-provider", "data-class", "small-class"],
+      "elements": [{"unit": 1, "xpath": "/*/*[1]"}],
+      "data_members": ["x"],
+      "methods": [
+        {
+          "name": "getX",
+          "signature": "getX()",
+          "stereotypes": ["get"],
+          "element": {"unit": 1, "xpath": "/*/*[1]/*[2]/*[2]/*[1]"},
+          "data_members_used": ["x"],
+          "returns": ["data-member"]
+        }
+      ]
+    }
+  ],
+  "free_functions": []
+}
+```
+
+### Library
+
+The library `libstereocode` offers the analysis to other tools through the C functions of [`stereocode.h`](include/stereocode.h), in the style of libsrcml. The install command of the Installation section copies the library and the header to the system with a CMake package. The CMake option `-DBUILD_SHARED_LIBS=ON` builds a shared library in place of the static library.
+
+```cmake
+project(my_tool LANGUAGES C CXX)                                  # enable C++ also for a C tool, since the static library needs it to link
+find_package(Stereocode REQUIRED)                                 # find the installed library
+target_link_libraries(my_tool PRIVATE Stereocode::LibStereocode)  # link my_tool with the library
+```
+
+A tool analyzes an archive once and then obtains the result as the output archive, as a report, or as the record of each type and function. A record gives the facts of the JSON report through four functions, for a text, a number, the size of a list, and an item of a list. In this example, the first method of a class without methods is `NULL`, as is every record or text that does not exist.
+
+```c
+#include <stereocode.h>
+
+stereocode_analysis* analysis = stereocode_analyze_filename("my_project.xml", NULL);  /* classify the archive with the default options */
+if (!analysis) fprintf(stderr, "%s\n", stereocode_error_string());                    /* print the reason of a failure */
+
+stereocode_analysis_write_archive_filename(analysis, "my_project.stereotypes.xml");   /* write the output archive */
+stereocode_analysis_write_report_FILE(analysis, STEREOCODE_REPORT_JSON, stdout);      /* print the JSON report */
+
+const stereocode_type*     type   = stereocode_analysis_get_type(analysis, 0);        /* get the record of the first class */
+const stereocode_function* method = stereocode_type_get_method(type, 0);              /* get the record of its first method */
+const char* name  = stereocode_function_get_text(method, STEREOCODE_FUNCTION_NAME);                 /* e.g., getX */
+const char* label = stereocode_function_get_list_item(method, STEREOCODE_FUNCTION_STEREOTYPES, 0);  /* e.g., get */
+const char* xpath = stereocode_function_get_text(method, STEREOCODE_FUNCTION_XPATH);                /* locate its element in its unit */
+
+stereocode_analysis_free(analysis);                                                   /* free the analysis with its records */
+```
+
+Beyond the file names of this example, the library works on the archives of libsrcml directly. The function `stereocode_analyze_archive` analyzes an archive that a tool opened for reading. After the analysis, `stereocode_analysis_write_archive` adds the units with their stereotypes to an archive that the tool opened for writing.
 
 ### List files
 
@@ -123,8 +211,8 @@ build/stereocode my_project.xml -q queries.txt   # use the extra query methods
 
 Each test name starts with the folder of its files under `test/`.
 
-- **Unit tests** (`unit`) check the stereotype rules and the helper functions in one doctest program.
-- **Integration tests** (`integration`) run `stereocode` on small archives and check the exit code, the messages, and the output files.
+- **Unit tests** (`unit`) check the stereotype rules, the helper functions, and the functions of the library in one doctest program.
+- **Integration tests** (`integration`) run `stereocode` on small archives and check the exit code, the messages, and the output files. One test builds a C program with the installed library.
 - **Stereotype cases** (`stereotypes`) are small C, C++, C#, Java, Python, JavaScript, and TypeScript files whose expected stereotypes are written by hand in `@stereotype` comments.
 - **System tests** (`systems`) compare every label of Notepad++ (C++), Lua (C), PowerShell (C#), RxJava (Java), Rich (Python), Knex (JavaScript), and TypeORM (TypeScript) with a table recorded from earlier runs.
 

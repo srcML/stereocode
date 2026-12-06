@@ -12,6 +12,8 @@
 
 #include <vector>
 
+using namespace stereocode;
+
 using positions = std::vector<std::size_t>;
 
 namespace {

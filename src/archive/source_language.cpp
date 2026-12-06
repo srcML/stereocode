@@ -9,6 +9,8 @@
 
 #include "archive/source_language.hpp"
 
+namespace stereocode {
+
 // Gets the languages of the analysis, in the order of the verbose output
 //
 const std::vector<sourceLanguage>& sourceLanguages() {
@@ -50,3 +52,5 @@ std::string sectionHeadersText() {
     }
     return text;
 }
+
+}  // namespace stereocode

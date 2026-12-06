@@ -18,6 +18,8 @@
 #include <string_view>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Names of the functions that start a program: main of C, C++, and Java, Main of C#, and the entry points of Windows
     constexpr std::string_view entryPointNames[] = {"main", "Main", "wmain", "WinMain", "wWinMain", "_tmain", "_tWinMain"};
@@ -554,3 +556,5 @@ stereotypeList classifyFreeFunction(const freeFunctionFacts& f) {
     if (labels.empty()) labels.push_back(stereotype::unclassified);
     return labels;
 }
+
+}  // namespace stereocode

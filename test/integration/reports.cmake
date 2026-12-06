@@ -32,7 +32,7 @@ function(check_csv_without_srcml_output)
     expect_file_content("${WORK_DIR}/input.stereotypes.csv" "${SAMPLE_CSV}")
     expect_missing("${WORK_DIR}/input.free_functions.stereotypes.csv")
     expect_missing("${WORK_DIR}/input.stereotypes.xml")
-    expect_missing("${WORK_DIR}/input.stereotypes.xml.tmp")
+    expect_no_temporary_file("${WORK_DIR}")
 endfunction()
 
 # The CSV reports take the name of the srcML output archive and sit beside it, with or without -d
@@ -62,16 +62,16 @@ function(check_csv_beside_output)
     endif()
     expect_missing("${WORK_DIR}/missing")
 
-    # A folder in place of the temporary file of the report keeps the report from being created
-    file(MAKE_DIRECTORY "${WORK_DIR}/results/blocked.free_functions.stereotypes.csv.tmp")
-    run_stereocode(input/sample.xml -f -r -o results/blocked.xml)
+    # An output that cannot be created, as a JSON report in a missing folder, stops the run, which removes the outputs created before it
+    run_stereocode(input/sample.xml -f -r -o results/blocked.xml -n missing/blocked.json)
     expect_error()
-    if(NOT "${RUN_ERROR}" MATCHES "results/blocked.free_functions.stereotypes.csv")
-        message(FATAL_ERROR "The error does not name the CSV report: ${RUN_ERROR}")
+    if(NOT "${RUN_ERROR}" MATCHES "missing/blocked.json")
+        message(FATAL_ERROR "The error does not name the JSON report: ${RUN_ERROR}")
     endif()
-    foreach(output blocked.xml blocked.xml.tmp blocked.stereotypes.csv blocked.stereotypes.csv.tmp)
+    foreach(output blocked.xml blocked.stereotypes.csv blocked.free_functions.stereotypes.csv)
         expect_missing("${WORK_DIR}/results/${output}")
     endforeach()
+    expect_no_temporary_file("${WORK_DIR}/results")
 
     # A folder in place of a report keeps the report from replacing it, so the archive stays a temporary file
     file(MAKE_DIRECTORY "${WORK_DIR}/results/moved.stereotypes.csv")
@@ -80,9 +80,8 @@ function(check_csv_beside_output)
     if(NOT "${RUN_ERROR}" MATCHES "results/moved.stereotypes.csv")
         message(FATAL_ERROR "The error does not name the CSV report: ${RUN_ERROR}")
     endif()
-    foreach(output moved.xml moved.xml.tmp moved.stereotypes.csv.tmp)
-        expect_missing("${WORK_DIR}/results/${output}")
-    endforeach()
+    expect_missing("${WORK_DIR}/results/moved.xml")
+    expect_no_temporary_file("${WORK_DIR}/results")
 
     # With -o naming the input archive, such a failure keeps the input
     file(WRITE "${WORK_DIR}/results/inplace.xml" "${SAMPLE_INPUT}")
@@ -90,7 +89,7 @@ function(check_csv_beside_output)
     run_stereocode(results/inplace.xml -r -o results/inplace.xml)
     expect_error()
     expect_file_content("${WORK_DIR}/results/inplace.xml" "${SAMPLE_INPUT}")
-    expect_missing("${WORK_DIR}/results/inplace.xml.tmp")
+    expect_no_temporary_file("${WORK_DIR}/results")
 endfunction()
 
 # The CSV reports hold a row for a type without methods, and the verbose report has a column for the stereotypes of the type
@@ -464,16 +463,17 @@ function(check_txt_report)
     expect_exit(0)
     expect_file_content("${WORK_DIR}/names.stereotypes.txt" "${NAMES_TXT}")
 
-    # A folder in place of the temporary file of a report keeps the report from being created
-    file(MAKE_DIRECTORY "${WORK_DIR}/results/blocked.free_functions.stereotypes.txt.tmp")
-    run_stereocode(input.xml -f -x -r -o results/blocked.xml)
+    # An output that cannot be created, as a JSON report in a missing folder, stops the run, which removes the text reports created before it
+    file(MAKE_DIRECTORY "${WORK_DIR}/results")
+    run_stereocode(input.xml -f -x -r -o results/blocked.xml -n missing/blocked.json)
     expect_error()
-    if(NOT RUN_ERROR MATCHES "results/blocked.free_functions.stereotypes.txt")
-        message(FATAL_ERROR "The error does not name the text report: ${RUN_ERROR}")
+    if(NOT RUN_ERROR MATCHES "missing/blocked.json")
+        message(FATAL_ERROR "The error does not name the JSON report: ${RUN_ERROR}")
     endif()
-    foreach(output blocked.xml blocked.xml.tmp blocked.stereotypes.csv blocked.stereotypes.txt blocked.stereotypes.txt.tmp)
+    foreach(output blocked.xml blocked.stereotypes.csv blocked.stereotypes.txt blocked.free_functions.stereotypes.txt)
         expect_missing("${WORK_DIR}/results/${output}")
     endforeach()
+    expect_no_temporary_file("${WORK_DIR}/results")
 
     # A folder in place of a report keeps the report from replacing it, and the srcML output archive then stays a temporary file
     file(MAKE_DIRECTORY "${WORK_DIR}/results/moved.stereotypes.txt")
@@ -482,9 +482,8 @@ function(check_txt_report)
     if(NOT RUN_ERROR MATCHES "results/moved.stereotypes.txt")
         message(FATAL_ERROR "The error does not name the text report: ${RUN_ERROR}")
     endif()
-    foreach(output moved.xml moved.xml.tmp moved.stereotypes.txt.tmp)
-        expect_missing("${WORK_DIR}/results/${output}")
-    endforeach()
+    expect_missing("${WORK_DIR}/results/moved.xml")
+    expect_no_temporary_file("${WORK_DIR}/results")
 endfunction()
 
 # Gets the value of a column of a CSV row whose values are each quoted, with each doubled quote undone
@@ -539,9 +538,7 @@ function(expect_columns report typeName functionName)
     endwhile()
 endfunction()
 
-# The columns after those of Stereocode 1.0 give the facts of each type and function that the rules read, by name: the data members, the
-# parameters, and the globals that a function uses and writes, its calls on data members, its created objects, what its returns give
-# back, and the types of other classes that make it a collaborator, while a constructor takes its signature and these facts as well
+# The archive of srcml --position for these files, with the facts that the checks of the detailed reports read
 #
 #   facts.cpp   class Logger { public: void write(int v); };
 #               class Point { int x; const char* label; Logger log;
@@ -557,8 +554,7 @@ endfunction()
 #   cart.py     class Cart:  def __init__(self): self.items = []; self.total = 0
 #                            def add(self, item: Item, count): self.items.append(item); self.total += count
 #   Account.cs  public class Account { private int balance; public int Balance { get { return balance; } set { balance = value; } } }
-function(check_verbose_csv_facts)
-    set(INPUT [=[
+set(FACTS_INPUT [=[
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <unit xmlns="http://www.srcML.org/srcML/src" xmlns:pos="http://www.srcML.org/srcML/position" revision="1.0.0" pos:tabs="8">
 
@@ -604,7 +600,11 @@ function(check_verbose_csv_facts)
 </unit>
 ]=])
 
-    file(WRITE "${WORK_DIR}/input.xml" "${INPUT}")
+# The columns after those of Stereocode 1.0 give the facts of each type and function that the rules read, by name: the data members, the
+# parameters, and the globals that a function uses and writes, its calls on data members, its created objects, what its returns give
+# back, and the types of other classes that make it a collaborator, while a constructor takes its signature and these facts as well
+function(check_verbose_csv_facts)
+    file(WRITE "${WORK_DIR}/input.xml" "${FACTS_INPUT}")
 
     run_stereocode(input.xml -f -d -b)
     expect_exit(0)
@@ -613,7 +613,7 @@ function(check_verbose_csv_facts)
     expect_columns(input.stereotypes.csv Point Point
                    type_line_number 2 type_method_count 3 type_data_members "label log x"
                    function_signature "Point(int)" function_return_type N/A function_end_line_number 7 function_parameter_count 1
-                   function_data_members_written x)
+                   function_data_members_written x function_field_used True function_fields_modified True)
     expect_columns(input.stereotypes.csv Point getX
                    function_return_type int function_specifiers "virtual const" function_attributes "[[nodiscard]]" function_data_members_used x
                    function_returns data-member)
@@ -639,6 +639,242 @@ function(check_verbose_csv_facts)
     expect_columns(input.free_functions.stereotypes.csv Clock start
                    function_external_calls "list.add(_) System.gc()" function_created_objects "java.util.ArrayList Clock"
                    function_returns "created-object expression" function_specifiers "public static")
+endfunction()
+
+# Gets a value of a JSON text by the names and positions on the way to it, as json_value(report result types 0 name)
+function(json_value json result)
+    string(JSON value ERROR_VARIABLE error GET "${json}" ${ARGN})
+    if(error)
+        message(FATAL_ERROR "The JSON report has no value at '${ARGN}': ${error}")
+    endif()
+    set(${result} "${value}" PARENT_SCOPE)
+endfunction()
+
+# Fails unless the value of a JSON text at the names and positions is the expected text, where a list is written as its JSON array
+function(expect_json json expected)
+    json_value("${json}" value ${ARGN})
+    if(NOT "${value}" STREQUAL "${expected}")
+        message(FATAL_ERROR "The JSON report holds '${value}' at '${ARGN}', expected '${expected}'")
+    endif()
+endfunction()
+
+# -n writes one JSON document with the version, each labeled type with its methods, and each free function, with null for a fact that the
+# archive lacks, as a line without srcml --position
+# -n - sends the same document to standard output, which cannot take the output archive as well
+function(check_json_report)
+    set(EXPECTED_JSON [=[
+{
+  "stereocode_version": "<version>",
+  "schema_version": 1,
+  "types": [
+    {
+      "name": "A",
+      "kind": "class",
+      "stereotypes": ["data-provider", "data-class", "small-class"],
+      "language": "C++",
+      "file": "sample.cpp",
+      "line": null,
+      "elements": [{"unit": 1, "xpath": "/*/*[1]"}],
+      "parents": [],
+      "inherited_parents": [],
+      "unknown_parent": false,
+      "inherited_method_signatures": [],
+      "method_count": 1,
+      "data_members": ["x"],
+      "methods": [
+        {
+          "name": "getX",
+          "signature": "getX()",
+          "stereotypes": ["get"],
+          "language": "C++",
+          "file": "sample.cpp",
+          "line": null,
+          "end_line": null,
+          "element": {"unit": 1, "xpath": "/*/*[1]/*[2]/*[2]/*[1]"},
+          "parameter_list": "()",
+          "parameter_count": 0,
+          "return_type": "int",
+          "specifiers": ["const"],
+          "attributes": [],
+          "statement_count": 1,
+          "object_state_used": true,
+          "data_members_used": ["x"],
+          "data_members_written": [],
+          "parameters_used": [],
+          "parameters_written": [],
+          "globals_used": [],
+          "globals_written": [],
+          "calls_to_own_type": [],
+          "calls_on_data_members": [],
+          "calls_to_other_code": [],
+          "created_objects": [],
+          "returns": ["data-member"],
+          "collaborator_types": []
+        }
+      ]
+    }
+  ],
+  "free_functions": [
+    {
+      "name": "twice",
+      "signature": "twice(int)",
+      "stereotypes": ["property"],
+      "type": null,
+      "language": "C++",
+      "file": "sample.cpp",
+      "line": null,
+      "end_line": null,
+      "element": {"unit": 1, "xpath": "/*/*[2]"},
+      "parameter_list": "(int v)",
+      "parameter_count": 1,
+      "return_type": "int",
+      "specifiers": [],
+      "attributes": [],
+      "statement_count": 1,
+      "object_state_used": false,
+      "data_members_used": [],
+      "data_members_written": [],
+      "parameters_used": ["v"],
+      "parameters_written": [],
+      "globals_used": [],
+      "globals_written": [],
+      "calls_to_own_type": [],
+      "calls_on_data_members": [],
+      "calls_to_other_code": [],
+      "created_objects": [],
+      "returns": ["expression"],
+      "collaborator_types": []
+    }
+  ]
+}
+]=])
+
+    file(WRITE "${WORK_DIR}/input.xml" "${SAMPLE_INPUT}")
+
+    run_stereocode(input.xml -f -n facts.json)
+    expect_exit(0)
+    file(READ "${WORK_DIR}/facts.json" report)
+    run_stereocode(--version)
+    string(REGEX REPLACE "^Stereocode v([0-9.]+).*$" "\\1" version "${RUN_OUTPUT}")
+    expect_json("${report}" "${version}" stereocode_version)
+    string(REPLACE "\"stereocode_version\": \"${version}\"" "\"stereocode_version\": \"<version>\"" report "${report}")
+    if(NOT report STREQUAL EXPECTED_JSON)
+        message(FATAL_ERROR "Unexpected JSON report:\n${report}\nExpected:\n${EXPECTED_JSON}")
+    endif()
+    expect_file_content("${WORK_DIR}/input.stereotypes.xml" "${SAMPLE_OUTPUT}")
+    expect_no_temporary_file("${WORK_DIR}")
+
+    # Without -f, the report holds no free function
+    run_stereocode(input.xml -d -n -)
+    expect_exit(0)
+    expect_json("${RUN_OUTPUT}" "[]" free_functions)
+    expect_json("${RUN_OUTPUT}" A types 0 name)
+
+    file(REMOVE "${WORK_DIR}/facts.json" "${WORK_DIR}/input.stereotypes.xml")
+    run_stereocode(input.xml -f -d -n -)
+    expect_exit(0)
+    string(REPLACE "\"stereocode_version\": \"${version}\"" "\"stereocode_version\": \"<version>\"" report "${RUN_OUTPUT}")
+    if(NOT report STREQUAL EXPECTED_JSON)
+        message(FATAL_ERROR "Unexpected JSON report on standard output:\n${RUN_OUTPUT}")
+    endif()
+    file(GLOB files RELATIVE "${WORK_DIR}" "${WORK_DIR}/*")
+    if(NOT files STREQUAL "input.xml")
+        message(FATAL_ERROR "A JSON report on standard output left the files '${files}'")
+    endif()
+
+    foreach(arguments "-n;-;-o;-" "STANDARD_INPUT;input.xml;-n;-")
+        run_stereocode(${arguments})
+        expect_error()
+        if(NOT RUN_ERROR MATCHES "Standard output takes the output archive or the JSON report" OR NOT RUN_OUTPUT STREQUAL "")
+            message(FATAL_ERROR "Unexpected result of ${arguments}\nstdout: ${RUN_OUTPUT}\nstderr: ${RUN_ERROR}")
+        endif()
+    endforeach()
+
+    run_stereocode(input.xml -d)
+    expect_error()
+    if(NOT RUN_ERROR MATCHES "--json-report \\(-n\\)")
+        message(FATAL_ERROR "The error of -d alone does not name the JSON report: ${RUN_ERROR}")
+    endif()
+
+    run_stereocode(input.xml -d -n missing/facts.json)
+    expect_error()
+    if(NOT RUN_ERROR MATCHES "missing/facts.json")
+        message(FATAL_ERROR "The error does not name the JSON report: ${RUN_ERROR}")
+    endif()
+endfunction()
+
+# The JSON report gives the facts of the detailed CSV report as values: a list for each list, null for a missing fact, the place of each
+# element in the input archive, and for a static method the type that holds it
+function(check_json_facts)
+    file(WRITE "${WORK_DIR}/input.xml" "${FACTS_INPUT}")
+
+    run_stereocode(input.xml -f -d -n facts.json)
+    expect_exit(0)
+    file(READ "${WORK_DIR}/facts.json" report)
+
+    expect_json("${report}" Point types 1 name)
+    expect_json("${report}" 2 types 1 line)
+    expect_json("${report}" "/*/*[2]" types 1 elements 0 xpath)
+    expect_json("${report}" [=[[ "label", "log", "x" ]]=] types 1 data_members)
+    expect_json("${report}" 3 types 1 method_count)
+
+    # The constructor Point(int v) : x(v) {}
+    expect_json("${report}" "Point(int)" types 1 methods 0 signature)
+    expect_json("${report}" "" types 1 methods 0 return_type)
+    expect_json("${report}" [=[[ "x" ]]=] types 1 methods 0 data_members_written)
+    expect_json("${report}" ON types 1 methods 0 object_state_used)
+
+    # void moveBy(Point& other) { x += other.getX(); other.x = x; log.write(x); }
+    expect_json("${report}" moveBy types 1 methods 3 name)
+    expect_json("${report}" [=[[ "void-accessor", "command", "collaborator" ]]=] types 1 methods 3 stereotypes)
+    expect_json("${report}" 11 types 1 methods 3 line)
+    expect_json("${report}" 1 types 1 methods 3 element unit)
+    expect_json("${report}" "/*/*[2]/*[2]/*[2]/*[5]" types 1 methods 3 element xpath)
+    expect_json("${report}" [=[[ "log", "x" ]]=] types 1 methods 3 data_members_used)
+    expect_json("${report}" [=[[ "other" ]]=] types 1 methods 3 parameters_written)
+    expect_json("${report}" [=[[ "log.write(_)" ]]=] types 1 methods 3 calls_on_data_members)
+    expect_json("${report}" [=[[ "other.getX()" ]]=] types 1 methods 3 calls_to_other_code)
+    expect_json("${report}" [=[[ "Logger" ]]=] types 1 methods 3 collaborator_types)
+    expect_json("${report}" [=[[ "[[nodiscard]]" ]]=] types 1 methods 1 attributes)
+
+    expect_json("${report}" [=[[ "Shape" ]]=] types 3 parents)
+    expect_json("${report}" [=[[ "area()" ]]=] types 3 inherited_method_signatures)
+    expect_json("${report}" Python types 5 language)
+    expect_json("${report}" "add(Item,_)" types 5 methods 1 signature)
+    expect_json("${report}" Balance.get types 6 methods 0 name)
+
+    expect_json("${report}" origin free_functions 0 name)
+    expect_json("${report}" Point free_functions 0 type)
+    expect_json("${report}" [=[[ "Point(_)" ]]=] free_functions 0 calls_to_own_type)
+    expect_json("${report}" Clock free_functions 1 type)
+    expect_json("${report}" 2 free_functions 1 element unit)
+    expect_json("${report}" [=[[ "java.util.ArrayList", "Clock" ]]=] free_functions 1 created_objects)
+    expect_json("${report}" [=[[ "created-object", "expression" ]]=] free_functions 1 returns)
+endfunction()
+
+# A text of the code keeps its characters in the JSON report, where a quote, a backslash, and a line break are escaped and a parameter list
+# of several lines stands on one line
+#
+# The C++ file:
+#   void show(const char* text = "a \"quoted\" \\ word",
+#             int width = 80) { }
+function(check_json_text)
+    set(INPUT [=[
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<unit xmlns="http://www.srcML.org/srcML/src" revision="1.0.0" language="C++" filename="show.cpp"><function><type><name>void</name></type> <name>show</name><parameter_list>(<parameter><decl><type><specifier>const</specifier> <name>char</name><modifier>*</modifier></type> <name>text</name> <init>= <expr><literal type="string">"a \"quoted\" \\ word"</literal></expr></init></decl></parameter>,
+          <parameter><decl><type><name>int</name></type> <name>width</name> <init>= <expr><literal type="number">80</literal></expr></init></decl></parameter>)</parameter_list> <block>{<block_content> </block_content>}</block></function>
+</unit>
+]=])
+
+    file(WRITE "${WORK_DIR}/input.xml" "${INPUT}")
+
+    run_stereocode(input.xml -f -d -n facts.json)
+    expect_exit(0)
+    file(READ "${WORK_DIR}/facts.json" report)
+    if(NOT report MATCHES [=["parameter_list": "\(const char\* text = \\"a \\\\\\"quoted\\\\\\" \\\\\\\\ word\\", int width = 80\)",]=])
+        message(FATAL_ERROR "The JSON report does not escape the parameter list:\n${report}")
+    endif()
+    expect_json("${report}" [=[(const char* text = "a \"quoted\" \\ word", int width = 80)]=] free_functions 0 parameter_list)
 endfunction()
 
 run_check()

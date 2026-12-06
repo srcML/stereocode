@@ -15,6 +15,8 @@
 #include <string_view>
 #include <vector>
 
+namespace stereocode {
+
 // Stereotypes of methods, types, and free functions
 // The type stereotypes large, lazy, data, and small take the structure as a suffix (e.g., large-class)
 // literal stays last, since the table of names checks its size against it
@@ -33,5 +35,7 @@ using stereotypeList = std::vector<stereotype>;
 std::string_view          stereotypeName     (stereotype);
 std::optional<stereotype> stereotypeFromName (std::string_view);
 std::string               typeStereotypeName (stereotype, const std::string&);
+
+}  // namespace stereocode
 
 #endif

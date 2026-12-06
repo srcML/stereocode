@@ -9,6 +9,8 @@
 
 #include "model/global_variables.hpp"
 
+namespace stereocode {
+
 // Adds a global of a unit, which the units of its language reach unless it has internal linkage, where C units count as C++
 //
 void globalVariables::add(const globalDeclaration& global) {
@@ -105,3 +107,5 @@ const globalVariables::holdersByName* globalVariables::unitGlobals(int unit) con
     const auto found = units.find(unit);
     return found == units.end() ? nullptr : &found->second;
 }
+
+}  // namespace stereocode

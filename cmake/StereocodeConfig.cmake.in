@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The CMake package of libstereocode, which gives the target Stereocode::LibStereocode with the libraries that it needs
+
+@PACKAGE_INIT@
+
+# The static library needs the C++ runtime at the link of a tool, which CMake adds only in a project with C++
+if("@STEREOCODE_LIBRARY_TYPE@" STREQUAL "STATIC_LIBRARY")
+    get_property(stereocodeLanguages GLOBAL PROPERTY ENABLED_LANGUAGES)
+    list(FIND stereocodeLanguages CXX stereocodeCxx)
+    if(stereocodeCxx EQUAL -1)
+        set(Stereocode_FOUND FALSE)
+        set(Stereocode_NOT_FOUND_MESSAGE "The static library libstereocode needs C++ at the link. Enable C++ beside C, as in project(<name> LANGUAGES C CXX).")
+        return()
+    endif()
+endif()
+
+include(CMakeFindDependencyMacro)
+@STEREOCODE_FIND_SRCML@
+find_dependency(LibXml2)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/StereocodeTargets.cmake")
+check_required_components(Stereocode)

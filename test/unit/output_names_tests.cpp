@@ -10,6 +10,8 @@
 #include "doctest.h"
 #include "output/output_names.hpp"
 
+using namespace stereocode;
+
 TEST_CASE("The default srcML output archive sits beside the input archive") {
     CHECK(defaultOutputFile("code.xml") == "code.stereotypes.xml");
     CHECK(defaultOutputFile("data/RxJava-3.1.12.xml") == "data/RxJava-3.1.12.stereotypes.xml");

@@ -21,6 +21,8 @@
 // The srcML markup of Python, which has no declarations: an annotation gives the type of a name, an assignment binds a name,
 // and a call of a class creates an object
 
+namespace stereocode {
+
 std::string                 pythonTypeOf            (const xmlNode*);
 std::string                 pythonNamedType         (const std::string&);
 boundValue                  pythonBoundValue        (const xmlNode*);
@@ -34,5 +36,7 @@ bool                        isNoneLiteral           (const xmlNode*);
 bool                        namesPythonClass        (const std::string&);
 std::vector<std::string>    formattedStringNames    (const std::string&);
 std::string                 moduleNameOf            (const std::string&);
+
+}  // namespace stereocode
 
 #endif

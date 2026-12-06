@@ -15,6 +15,8 @@
 #include <utility>
 #include <vector>
 
+using namespace stereocode;
+
 namespace {
     // Gets a type of a language at a path, defined in a unit
     //

@@ -15,6 +15,8 @@
 #include <string_view>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Characters with a meaning in a regular expression outside of brackets
     constexpr std::string_view syntaxCharacters = "^$\\.*+?()[]{}|";
@@ -159,3 +161,5 @@ std::size_t specifierPattern::matchEnd(const std::string& type, std::size_t posi
     }
     return position;
 }
+
+}  // namespace stereocode

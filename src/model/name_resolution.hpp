@@ -14,6 +14,8 @@
 #include <string>
 #include <unordered_set>
 
+namespace stereocode {
+
 // The kinds of variables that a name in the body of a function refers to
 //
 enum class variableKind { local, parameter, field, global, unknown };
@@ -57,5 +59,7 @@ std::string     withoutSelfAccess       (const std::string&);
 bool            writesThroughVariable   (const nameResolution&);
 std::string     qualifyingType          (const std::string&);
 callReceiver    cppCallReceiver         (const std::string&, const std::unordered_set<std::string>&);
+
+}  // namespace stereocode
 
 #endif

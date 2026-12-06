@@ -12,9 +12,11 @@
 
 #include <algorithm>
 #include <cctype>
-#include <iostream>
+#include <ostream>
 #include <sstream>
 #include <vector>
+
+namespace stereocode {
 
 // Removes specifiers from a type string based on unit language
 //
@@ -61,16 +63,16 @@ std::istream& operator>>(std::istream& in, specifiers& specifiers) {
     return in >> specifiers.userSpecifiersList;
 }
 
-// Outputs the list of specifiers to standard error for debugging purposes
+// Writes the list of specifiers in use
 //
-void specifiers::outputSpecifiers() const {
-    std::cerr<<"---Specifiers---";
+void specifiers::outputSpecifiers(std::ostream& out) const {
+    out<<"---Specifiers---";
     std::unordered_map<std::string, std::vector<std::string>> lists;
     for (const auto& [language, entries] : specifiersList) lists[language].assign(entries.begin(), entries.end());
     for (const auto& [language, entries] : containersList) lists[language].insert(lists[language].end(), entries.begin(), entries.end());
-    printLanguageLists(std::cerr, lists);
-    userSpecifiersList.print(std::cerr);
-    std::cerr << "\n\n";
+    printLanguageLists(out, lists);
+    userSpecifiersList.print(out);
+    out << "\n\n";
 }
 
 // Specific type specifiers are used based on unit language
@@ -131,3 +133,5 @@ void specifiers::initializeSpecifiersList() {
         containerPatterns.try_emplace(language, containerEntries, std::vector<std::string>{});
     }
 }
+
+}  // namespace stereocode

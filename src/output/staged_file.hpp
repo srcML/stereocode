@@ -12,6 +12,9 @@
 
 #include <cstdio>
 #include <string>
+#include <string_view>
+
+namespace stereocode {
 
 // An output file written under a temporary name, which replaces the file only when published after its close
 // Thus, a run that fails before it publishes its outputs leaves no partial output, and an output may replace the input of the run
@@ -23,15 +26,18 @@ public:
                         stagedFile      (const stagedFile&)   = delete;
     stagedFile&         operator=       (const stagedFile&)   = delete;
 
+    const std::string&  name            () const    { return fileName; }
     std::FILE*          get             () const    { return file; }       // Open temporary file
-    void                write           (const std::string&);
+    void                write           (std::string_view);
     void                close           ();
     void                publish         ();
 private:
     std::string         fileName;               // Output file
-    std::string         temporaryFileName;      // File written until it is published
+    std::string         temporaryFileName;      // File beside the output file, written until it is published
     std::FILE*          file{nullptr};          // Open temporary file, null after the close
     bool                published{false};       // The temporary file replaced the output file
 };
+
+}  // namespace stereocode
 
 #endif

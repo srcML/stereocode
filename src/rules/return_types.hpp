@@ -12,10 +12,14 @@
 
 #include <string>
 
+namespace stereocode {
+
 bool isBooleanType     (const std::string&, const std::string&);
 bool isVoidType        (const std::string&, const std::string&);
 bool isVoidPointerType (const std::string&, const std::string&);
 bool isNonVoidType     (const std::string&, const std::string&, const std::string&);
 bool isSpelledAsMacro  (const std::string&);
+
+}  // namespace stereocode
 
 #endif

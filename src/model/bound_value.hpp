@@ -12,6 +12,8 @@
 
 #include <string>
 
+namespace stereocode {
+
 // What an assignment of a dynamic language tells about the name that it binds, such as engine: Engine = Engine(4) or self.owner = owner of Python
 // and this.engine = new Engine(4) of JavaScript
 //
@@ -20,5 +22,7 @@ struct boundValue {
     std::string     name;       // The name that alone is the value, as owner of self.owner = owner
     std::string     callName;   // Name of the Python call that alone is the value, as Engine of engine = Engine(4)
 };
+
+}  // namespace stereocode
 
 #endif

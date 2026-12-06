@@ -10,6 +10,8 @@
 #include "doctest.h"
 #include "options.hpp"
 
+using namespace stereocode;
+
 TEST_CASE("A run without -j uses every hardware thread up to 8") {
     CHECK(defaultThreads(1) == 1);
     CHECK(defaultThreads(4) == 4);

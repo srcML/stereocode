@@ -14,6 +14,8 @@
 #include <string_view>
 #include <vector>
 
+namespace stereocode {
+
 // A part of a type as the code writes it without whitespace: a name of a type without template arguments, such as Count or units::Meters,
 // which an alias may stand for, or the text between such names, such as const, std::vector<, or &
 //
@@ -30,5 +32,7 @@ void        addText         (writtenType&, std::string_view);
 std::string typeText        (const writtenType&);
 std::string typeListText    (const std::vector<writtenType>&);
 std::string withoutQualifiers (const std::string&);
+
+}  // namespace stereocode
 
 #endif

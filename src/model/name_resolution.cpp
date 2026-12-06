@@ -18,6 +18,8 @@
 #include <optional>
 #include <vector>
 
+namespace stereocode {
+
 namespace {
     // Removes the parentheses and braces around an expression, which may also remove those of a call
     // The parenthesis of (*this). stays, since it accesses a member of the object itself
@@ -330,3 +332,5 @@ callReceiver cppCallReceiver(const std::string& callName, const std::unordered_s
     if (name.find("::") == std::string::npos || name.find('.') != std::string::npos || name.find("->") != std::string::npos) return callReceiver::otherObject;
     return ownTypes.find(qualifyingType(name)) != ownTypes.end() ? callReceiver::objectItself : callReceiver::noObject;
 }
+
+}  // namespace stereocode

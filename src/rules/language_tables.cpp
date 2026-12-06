@@ -14,15 +14,16 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
-#include <iostream>
 #include <stdexcept>
 #include <string>
+
+namespace stereocode {
 
 namespace {
     // Adds the entries of a user file to a table, where a file that cannot be read stops the run
     //
     template <typename table>
-    void addUserEntries(const std::string& fileName, const char* description, table& entries) {
+    void addUserEntries(const std::string& fileName, const char* description, table& entries, const options& settings) {
         if (fileName.empty()) return;
 
         std::ifstream in(fileName);
@@ -34,21 +35,23 @@ namespace {
         in.clear();
         in.seekg(0);
         for (const std::string& header : headersInOtherCase(in))
-            std::cerr << "Warning: the line " << header << " of the " << description << " file " << fileName
-                      << " is an entry, since a section header is written " << sectionHeadersText() << "\n";
+            settings.warn("the line " + header + " of the " + description + " file " + fileName +
+                          " is an entry, since a section header is written " + sectionHeadersText());
     }
 }
 
 // Reads the user files before the defaults, since the specifier patterns include the user specifiers
 //
 languageTables::languageTables(const options& settings) : queries{settings} {
-    addUserEntries(settings.primitivesFile, "primitive types", primitiveTypes);
-    addUserEntries(settings.callsFile, "calls", ignorableCalls);
-    addUserEntries(settings.specifiersFile, "specifiers", typeSpecifiers);
-    addUserEntries(settings.queryMethodsFile, "query methods", fieldQueries);
+    addUserEntries(settings.primitivesFile, "primitive types", primitiveTypes, settings);
+    addUserEntries(settings.callsFile, "calls", ignorableCalls, settings);
+    addUserEntries(settings.specifiersFile, "specifiers", typeSpecifiers, settings);
+    addUserEntries(settings.queryMethodsFile, "query methods", fieldQueries, settings);
 
     primitiveTypes.initializePrimitivesList();
     ignorableCalls.initializeIgnorableCalls();
     typeSpecifiers.initializeSpecifiersList();
     fieldQueries.initializeQueryMethods();
 }
+
+}  // namespace stereocode

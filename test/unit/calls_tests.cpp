@@ -13,6 +13,8 @@
 #include <sstream>
 #include <string>
 
+using namespace stereocode;
+
 namespace {
     // Gets the default lists of calls to ignore
     //

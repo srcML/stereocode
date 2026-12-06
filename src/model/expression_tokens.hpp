@@ -20,11 +20,15 @@
 
 // The element children of an expression as a sequence of tokens, which the rules of Boolean forms read in ranges
 
+namespace stereocode {
+
 using tokenRanges = std::vector<std::pair<std::size_t, std::size_t>>;
 
 std::vector<const xmlNode*> tokensOf                    (const xmlNode*);
 void                        removeEnclosingParentheses  (const std::vector<const xmlNode*>&, std::size_t&, std::size_t&);
 tokenRanges                 splitAt                     (const std::vector<const xmlNode*>&, std::size_t, std::size_t, std::string_view);
 std::vector<std::string>    operatorsOutsideParentheses (const std::vector<const xmlNode*>&, std::size_t, std::size_t);
+
+}  // namespace stereocode
 
 #endif

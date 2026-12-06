@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+namespace stereocode {
+
 // The specifiers of one language as one pattern that finds each specifier in a type
 // A default specifier is written with the escapes of a regular expression, such as const, &&, \*, @\w+, or IList(?=<),
 // and a specifier from a user file is plain text, such as * or [[nodiscard]]
@@ -43,5 +45,7 @@ private:
     std::vector<literalSpecifier>                   specifiers;         // In the order of the alternatives of the pattern
     std::array<std::vector<std::size_t>, 256>       byFirstCharacter;   // Positions in specifiers by the first character of their text
 };
+
+}  // namespace stereocode
 
 #endif

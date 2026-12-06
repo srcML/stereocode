@@ -15,6 +15,8 @@
 #include <ostream>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Gets the language of a section header, such as C# of [C#], or an empty string for a line that is no header
     // C units take the C++ entries
@@ -123,3 +125,5 @@ std::istream& operator>>(std::istream& in, userEntries& read) {
     for (listEntry& entry : readListEntries(in)) read.entries[entry.language].insert(std::move(entry.text));
     return in;
 }
+
+}  // namespace stereocode

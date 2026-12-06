@@ -20,6 +20,8 @@
 #include <string_view>
 #include <unordered_set>
 
+namespace stereocode {
+
 namespace {
     // Gets the value of the attribute type of an element, such as get of a getter, or an empty text
     //
@@ -323,3 +325,5 @@ std::string withoutOptionalChaining(std::string name) {
     for (std::size_t found = name.find("?."); found != std::string::npos; found = name.find("?.", found)) name.erase(found, 1);
     return name;
 }
+
+}  // namespace stereocode

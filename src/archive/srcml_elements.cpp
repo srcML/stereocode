@@ -17,6 +17,8 @@
 #include <stdexcept>
 #include <vector>
 
+namespace stereocode {
+
 // Tells whether a node is the srcML element with a name
 //
 bool isSrcElement(const xmlNode* node, std::string_view name) {
@@ -582,3 +584,5 @@ const std::pair<int, int>& elementOrder::range(const xmlNode* element) {
     if (found == ranges.end()) throw std::logic_error("a srcML element lies outside its document");
     return found->second;
 }
+
+}  // namespace stereocode

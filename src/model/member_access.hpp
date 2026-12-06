@@ -13,6 +13,8 @@
 #include <optional>
 #include <string>
 
+namespace stereocode {
+
 // The first two names of an expression such as this->a.b, Foo::a, or a.b
 //
 struct memberAccess {
@@ -21,5 +23,7 @@ struct memberAccess {
 };
 
 std::optional<memberAccess> splitMemberAccess (const std::string&, const std::string&, bool);
+
+}  // namespace stereocode
 
 #endif

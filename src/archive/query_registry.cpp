@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 namespace {
     using textList = std::vector<std::string>;
 
@@ -896,3 +898,5 @@ queryRegistry::queryRegistry(const options& settings) {
 const std::string& queryRegistry::xpath(queryLanguage language, query name) const {
     return xpaths[static_cast<std::size_t>(language)][static_cast<std::size_t>(name)];
 }
+
+}  // namespace stereocode

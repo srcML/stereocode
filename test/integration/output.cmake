@@ -17,7 +17,7 @@ function(check_output_is_input)
     run_stereocode(input.xml -f -o input.xml)
     expect_exit(0)
     expect_file_content("${WORK_DIR}/input.xml" "${SAMPLE_OUTPUT}")
-    expect_missing("${WORK_DIR}/input.xml.tmp")
+    expect_no_temporary_file("${WORK_DIR}")
 endfunction()
 
 # An output archive that cannot be created stops the run with an error that names the file
@@ -112,6 +112,24 @@ function(check_destructor_position)
     file(READ "${WORK_DIR}/input.stereotypes.xml" output)
     if(NOT output MATCHES "<destructor pos:start=\"5:5\" pos:end=\"5:32\" st:stereotype=\"destructor\">")
         message(FATAL_ERROR "The destructor did not get the stereotype destructor:\n${output}")
+    endif()
+endfunction()
+
+# An output that the system cuts off, here by a limit of 512 bytes per file, stops the run with the name of the output
+function(check_output_cut_off)
+    file(WRITE "${WORK_DIR}/input.xml" "${SAMPLE_INPUT}")
+
+    run_shell("trap '' XFSZ; ulimit -f 1; <stereocode> input.xml -f -o limited.xml")
+    expect_error()
+    if(NOT RUN_ERROR MATCHES "Error: cannot write limited.xml")
+        message(FATAL_ERROR "The error does not name the output archive: ${RUN_ERROR}")
+    endif()
+    expect_missing("${WORK_DIR}/limited.xml")
+    expect_no_temporary_file("${WORK_DIR}")
+
+    string(LENGTH "${SAMPLE_OUTPUT}" outputSize)
+    if(outputSize LESS 600)
+        message(FATAL_ERROR "The sample output fits within the limit: ${outputSize} bytes")
     endif()
 endfunction()
 

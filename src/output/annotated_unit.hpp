@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+namespace stereocode {
+
 // A unit of the input archive with the stereotype attributes of its labeled elements, and on request their stereotype comments,
 // ready for the output archive
 // Any thread may annotate a unit after the thread that reads the archive has read the srcML of the unit
@@ -36,5 +38,7 @@ private:
 
     void                readRewritten   (std::string);
 };
+
+}  // namespace stereocode
 
 #endif

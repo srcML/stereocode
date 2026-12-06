@@ -11,6 +11,8 @@
 #include "archive/node_text.hpp"
 #include "archive/srcml_elements.hpp"
 
+namespace stereocode {
+
 // Gets the element children of an expression
 //
 std::vector<const xmlNode*> tokensOf(const xmlNode* expression) {
@@ -66,3 +68,5 @@ std::vector<std::string> operatorsOutsideParentheses(const std::vector<const xml
     }
     return operators;
 }
+
+}  // namespace stereocode

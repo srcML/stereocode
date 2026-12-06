@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 // The type of the elements of a variable, as Slot of Slot[], of Slot* and of std::vector<Slot>, with the number of accesses by an index
 // or by -> that lead from the variable to an object of that type
 //
@@ -72,5 +74,7 @@ private:
 
     std::unordered_map<const xmlNode*, std::pair<int, int>> ranges;   // Position of each element and the position after its descendants
 };
+
+}  // namespace stereocode
 
 #endif

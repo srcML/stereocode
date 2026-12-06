@@ -11,6 +11,8 @@
 
 #include <cctype>
 
+namespace stereocode {
+
 namespace {
     constexpr std::string_view operatorKeyword = "operator";
 
@@ -118,3 +120,5 @@ std::string genericSkeleton(std::string_view name) {
     });
     return skeleton;
 }
+
+}  // namespace stereocode
