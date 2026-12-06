@@ -120,8 +120,9 @@ function(check_output_cut_off)
     file(WRITE "${WORK_DIR}/input.xml" "${SAMPLE_INPUT}")
 
     run_shell("trap '' XFSZ; ulimit -f 1; <stereocode> input.xml -f -o limited.xml")
-    expect_error()
-    if(NOT RUN_ERROR MATCHES "Error: cannot write limited.xml")
+    # The libraries of some systems print the reason of the failed write, such as "File too large", before the error of Stereocode
+    expect_exit(1)
+    if(NOT RUN_ERROR MATCHES "Error: cannot write limited.xml\n$")
         message(FATAL_ERROR "The error does not name the output archive: ${RUN_ERROR}")
     endif()
     expect_missing("${WORK_DIR}/limited.xml")
