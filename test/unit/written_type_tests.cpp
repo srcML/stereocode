@@ -10,6 +10,8 @@
 #include "doctest.h"
 #include "model/written_type.hpp"
 
+using namespace stereocode;
+
 TEST_CASE("added text joins the text part before it and starts a part of its own after a name") {
     writtenType type;
     addText(type, "const");

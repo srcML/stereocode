@@ -55,7 +55,7 @@ inline document parsedCode(const std::string& language, const std::string& code)
 //
 inline const xmlNode* firstElement(const xmlNode* node, const std::string& name) {
     for (; node; node = node->next) {
-        if (isSrcElement(node, name)) return node;
+        if (stereocode::isSrcElement(node, name)) return node;
         if (const xmlNode* found = firstElement(node->children, name)) return found;
     }
     return nullptr;

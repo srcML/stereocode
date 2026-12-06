@@ -17,6 +17,8 @@
 #include <climits>
 #include <stdexcept>
 
+namespace stereocode {
+
 namespace {
     // Frees a string of libxml2
     //
@@ -98,3 +100,5 @@ std::string srcmlDocument::fileName() const {
 elementPath srcmlDocument::path() const {
     return pathBelow(xmlDocGetRootElement(original->doc), original);
 }
+
+}  // namespace stereocode

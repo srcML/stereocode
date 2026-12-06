@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <string>
 
+namespace stereocode {
+
 // Creates an empty archive
 //
 archivePtr createArchive() {
@@ -26,3 +28,5 @@ void checkStatus(int status, const char* action) {
     if (status != SRCML_STATUS_OK)
         throw std::runtime_error(std::string(action) + " (srcML status " + std::to_string(status) + ")");
 }
+
+}  // namespace stereocode

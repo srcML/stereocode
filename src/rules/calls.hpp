@@ -16,16 +16,20 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace stereocode {
+
 class calls {
 public:
     bool                    isIgnored                   (const std::string&, const std::string&) const;
     void                    initializeIgnorableCalls    ();
-    void                    outputIgnorableCalls        () const;
+    void                    outputIgnorableCalls        (std::ostream&) const;
 
     friend std::istream&    operator>>                  (std::istream&, calls&);
 private:
     std::unordered_map<std::string, std::unordered_set<std::string>>       ignoredCallsList;        // List of calls to ignore
     userEntries                                                            userIgnoredCallsList;    // List of user-defined calls to ignore 
 };
+
+}  // namespace stereocode
 
 #endif

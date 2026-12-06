@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+using namespace stereocode;
+
 namespace {
     // A method with one statement that reads a field and returns int, which no rule labels
     //

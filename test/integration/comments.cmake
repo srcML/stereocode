@@ -79,7 +79,7 @@ function(check_stereotype_comments)
     run_stereocode(inplace.xml -f -m -o inplace.xml)
     expect_exit(0)
     expect_file_content("${WORK_DIR}/inplace.xml" "${SAMPLE_COMMENTED_OUTPUT}")
-    expect_missing("${WORK_DIR}/inplace.xml.tmp")
+    expect_no_temporary_file("${WORK_DIR}")
 
     # An archive of several units, one of them without labels, with one and three worker threads
     run_stereocode(archive.xml -f -o plain.xml)
@@ -107,9 +107,10 @@ function(check_stereotype_comments)
     if(NOT RUN_ERROR MATCHES "--comment \\(-m\\).*--no-srcml-output \\(-d\\)")
         message(FATAL_ERROR "The error does not name -m and -d: ${RUN_ERROR}")
     endif()
-    foreach(output excluded.xml excluded.xml.tmp excluded.stereotypes.csv excluded.stereotypes.csv.tmp)
+    foreach(output excluded.xml excluded.stereotypes.csv)
         expect_missing("${WORK_DIR}/${output}")
     endforeach()
+    expect_no_temporary_file("${WORK_DIR}")
 endfunction()
 
 # Runs a command in the work folder and fails unless it exits with 0, and sets COMMAND_OUTPUT to its standard output

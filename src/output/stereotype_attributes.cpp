@@ -18,6 +18,8 @@
 #include <memory>
 #include <stdexcept>
 
+namespace stereocode {
+
 namespace {
     using documentPtr = std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)>;
 }
@@ -70,3 +72,5 @@ std::string withStereotypeAttributes(std::string_view unitSrcml, const std::vect
     xmlFree(text);
     return labeled;
 }
+
+}  // namespace stereocode

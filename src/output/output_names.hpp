@@ -12,6 +12,8 @@
 
 #include <string>
 
+namespace stereocode {
+
 // Names of the CSV or text reports of a run
 //
 struct reportNames {
@@ -21,5 +23,7 @@ struct reportNames {
 
 std::string     defaultOutputFile   (const std::string&);
 reportNames     reportNamesFor      (const std::string&, const std::string&);
+
+}  // namespace stereocode
 
 #endif

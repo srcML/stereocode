@@ -14,6 +14,8 @@
 #include <string_view>
 #include <vector>
 
+namespace stereocode {
+
 // A language whose units the analysis reads, with what the modules ask about it besides its queries and its tables
 //
 struct sourceLanguage {
@@ -35,5 +37,7 @@ const std::vector<sourceLanguage>&  sourceLanguages     ();
 const sourceLanguage&               languageOf          (std::string_view);
 std::string                         analysisLanguageOf  (std::string_view);
 std::string                         sectionHeadersText  ();
+
+}  // namespace stereocode
 
 #endif

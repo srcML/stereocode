@@ -14,6 +14,8 @@
 
 #include <stdexcept>
 
+namespace stereocode {
+
 // Compiles the XPath of every query of every language and creates the context, which knows the prefixes src and ts
 //
 queryEngine::queryEngine(const queryRegistry& registry) : context{xmlXPathNewContext(nullptr)} {
@@ -53,3 +55,5 @@ nodeSet queryEngine::select(xmlDoc* document, queryLanguage language, query name
     if (!evaluated || evaluated->type != XPATH_NODESET) throw std::runtime_error("cannot evaluate an XPath query");
     return selected;
 }
+
+}  // namespace stereocode

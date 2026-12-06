@@ -15,7 +15,11 @@
 
 // The line comments "// @stereotype <labels>" of the ICSME 2024 paper, before each labeled element of a srcML unit
 
+namespace stereocode {
+
 bool        mayHoldStereotypeComments   (std::string_view);
 std::string withStereotypeComments      (std::string_view);
+
+}  // namespace stereocode
 
 #endif

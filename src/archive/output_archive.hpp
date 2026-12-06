@@ -11,24 +11,35 @@
 #define OUTPUT_ARCHIVE_HPP
 
 #include "archive/srcml_handles.hpp"
-#include "output/staged_file.hpp"
 
-#include <string>
+#include <cstddef>
+#include <cstdio>
+
+namespace stereocode {
 
 class annotatedUnit;
 
-// The srcML output archive with the stereotype attributes, which replaces the output file only when complete
+// The srcML output archive with the stereotype attributes: a clone of the input archive on a stream or in memory, or an archive of the caller
 //
 class outputArchive {
 public:
-                        outputArchive   (const std::string&, srcml_archive*);
+    static outputArchive        toStream        (std::FILE*);
+    static outputArchive        toMemory        (char**, std::size_t*);
+    static outputArchive        toArchive       (srcml_archive*);
 
-    void                write           (const annotatedUnit&);
-    void                close           ();
-    void                publish         ();
+    void                        open            (srcml_archive*);
+    void                        write           (const annotatedUnit&);
+    void                        close           ();
 private:
-    stagedFile          file;                   // Temporary file until it is published
-    archivePtr          archive;                // Clone of the input archive, opened for writing to the file, which it closes before the file closes
+    std::FILE*                  stream{nullptr};        // Stream that stays open after the archive
+    char**                      buffer{nullptr};        // Receives the memory of libsrcml with the archive at the close
+    std::size_t*                size{nullptr};          // Receives the size of that memory
+    archivePtr                  clone;                  // Clone of the input archive, opened for writing
+    srcml_archive*              archive{nullptr};       // Archive that receives the units, the clone or the archive of the caller
+
+                                outputArchive   () = default;
 };
+
+}  // namespace stereocode
 
 #endif

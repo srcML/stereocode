@@ -16,9 +16,9 @@
 
 // Joins the names of stereotypes with spaces, as stereocode writes them
 //
-inline std::string joinedNames(const stereotypeList& labels) {
+inline std::string joinedNames(const stereocode::stereotypeList& labels) {
     std::string names;
-    for (stereotype label : labels) {
+    for (stereocode::stereotype label : labels) {
         if (!names.empty()) names += " ";
         names += stereotypeName(label);
     }

@@ -14,6 +14,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace stereocode {
+
 // A declaration of a global in a unit
 //
 struct globalDeclaration {
@@ -58,5 +60,7 @@ private:
     std::unordered_map<std::string, holdersByName>  languages;  // Globals that the code of every unit of a language reaches
     std::unordered_map<int, holdersByName>          units;      // Globals that each unit declares, with those of internal linkage, by unit number
 };
+
+}  // namespace stereocode
 
 #endif

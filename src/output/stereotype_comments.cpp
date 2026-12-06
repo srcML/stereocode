@@ -23,6 +23,8 @@
 #include <utility>
 #include <vector>
 
+namespace stereocode {
+
 namespace {
     using documentPtr = std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)>;
 
@@ -416,3 +418,5 @@ std::string withStereotypeComments(std::string_view srcml) {
     xmlFree(text);
     return commented;
 }
+
+}  // namespace stereocode

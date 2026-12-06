@@ -15,6 +15,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace stereocode {
+
 class callModel {
 public:
     std::vector<std::string>&               getNameVector               ()                                 { return name;                    } 
@@ -54,5 +56,7 @@ private:
     bool                       objectFirst{false};      // The first argument is the object itself, as in Base.reset(self) of Python
     bool                       internal{false};         // Whether it is a call to an internal method or an external
 };
+
+}  // namespace stereocode
 
 #endif

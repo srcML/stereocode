@@ -17,6 +17,8 @@
 #include "rules/query_methods.hpp"
 #include "rules/specifiers.hpp"
 
+namespace stereocode {
+
 // The tables per language that the type and function models read
 //
 struct languageTables {
@@ -28,5 +30,7 @@ struct languageTables {
     specifiers           typeSpecifiers;        // Default and user specifiers to remove from types
     queryMethods         fieldQueries;          // Default and user query methods, whose calls on data members read them
 };
+
+}  // namespace stereocode
 
 #endif

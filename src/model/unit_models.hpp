@@ -22,6 +22,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace stereocode {
+
 class queryEngine;
 
 // A static method of a type, which a call without an object names in the type and in the types that it holds
@@ -53,5 +55,7 @@ struct unitModels {
 };
 
 unitModels findUnitModels (queryEngine&, const languageTables&, std::string_view, const std::string&, bool, int);
+
+}  // namespace stereocode
 
 #endif

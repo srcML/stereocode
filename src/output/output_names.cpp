@@ -9,6 +9,8 @@
 
 #include "output/output_names.hpp"
 
+namespace stereocode {
+
 namespace {
     // Removes a suffix from the end of a name, if the name ends with it
     //
@@ -35,3 +37,5 @@ reportNames reportNamesFor(const std::string& outputFile, const std::string& ext
     removeSuffix(stem, ".stereotypes");
     return {stem + ".stereotypes" + extension, stem + ".free_functions.stereotypes" + extension};
 }
+
+}  // namespace stereocode

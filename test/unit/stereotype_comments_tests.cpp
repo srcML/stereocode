@@ -13,6 +13,8 @@
 #include <stdexcept>
 #include <string>
 
+using namespace stereocode;
+
 namespace {
     // Gets the start tag of a unit of a language
     std::string unitStartIn(const std::string& language) {

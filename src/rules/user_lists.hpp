@@ -20,6 +20,8 @@
 // The files of user primitives, calls, specifiers, and query methods, which hold one entry per line
 // A section header, such as [C#], gives the entries after it to the units of its language, while the entries before the first header hold for every language
 
+namespace stereocode {
+
 // An entry of a list file with the language of its section, which is empty for an entry before the first section header
 //
 struct listEntry {
@@ -43,5 +45,7 @@ public:
 private:
     std::unordered_map<std::string, std::unordered_set<std::string>> entries;  // Entries of each language, where the empty language stands for every language
 };
+
+}  // namespace stereocode
 
 #endif

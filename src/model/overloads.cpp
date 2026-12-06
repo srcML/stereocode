@@ -9,6 +9,8 @@
 
 #include "model/overloads.hpp"
 
+namespace stereocode {
+
 // Gets the positions of the overloads of a name that take a number of arguments, or of every overload when none takes that number
 // The fallback keeps a call whose arguments the markup counts in another way, as a default value declared elsewhere, among the overloads of its name
 //
@@ -21,3 +23,5 @@ std::vector<std::size_t> overloadsTaking(const std::vector<overload>& overloads,
     }
     return taking.empty() ? all : taking;
 }
+
+}  // namespace stereocode

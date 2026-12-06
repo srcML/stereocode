@@ -11,7 +11,9 @@
 #define STEREOTYPES_ANALYZER_HPP
 
 #include "options.hpp"
+#include "archive/input_archive.hpp"
 #include "model/global_variables.hpp"
+#include "output/text_sink.hpp"
 #include "rules/language_tables.hpp"
 #include "rules/stereotype_rules.hpp"
 #include "model/type_index.hpp"
@@ -24,9 +26,17 @@
 #include <unordered_set>
 #include <vector>
 
-class outputArchive;
 struct srcml_archive;
 
+namespace stereocode {
+
+class outputArchive;
+
+// The reports of an analysis
+enum class reportKind { json, typeCsv, freeFunctionCsv, detailedTypeCsv, detailedFreeFunctionCsv, typeTxt, freeFunctionTxt, settings };
+
+// Computes the stereotypes of one srcML input and then writes the output archive and the reports of that analysis
+//
 class stereotypesAnalyzer {
 public:
     explicit             stereotypesAnalyzer            (const options&);
@@ -34,12 +44,23 @@ public:
                          stereotypesAnalyzer            (const stereotypesAnalyzer&) = delete;
     stereotypesAnalyzer& operator=                      (const stereotypesAnalyzer&) = delete;
 
-    void                 run                            ();
+    void                 analyze                        (srcmlInput);
+    void                 writeArchive                   (outputArchive&) const;
+    void                 writeReport                    (reportKind, const textSink&) const;
+
+    std::vector<const typeModel*>       reportedTypes       () const;
+    std::vector<const functionModel*>   reportedFunctions   () const;
+    const std::vector<typeModel>&       everyType           () const    { return types; }
+    const srcmlInput&                   input               () const    { return *source; }
+    int                                 units               () const    { return unitCount; }
 private:
     // Progress of a type in the walk that collects inherited data members
     enum class inheritance { pending, onPath, done };
 
-    options                                             settings;           // Settings of the run
+    options                                             settings;           // Settings of the analysis
+    std::optional<srcmlInput>                           source;             // Input of the analysis, which each output archive reads again
+    std::string                                         thresholdDescription; // Large-class threshold of the analysis, for the settings report
+    int                                                 unitCount{0};       // Units of the input, in any language
     languageTables                                      tables;             // XPaths and lists that the models read
     std::vector<typeModel>                              types;              // Types in the order of the units, each C# partial type merged into its first part
     std::vector<std::optional<std::size_t>>             enclosingTypes;     // For each type, the earlier type whose object encloses an object of a Java inner class
@@ -78,9 +99,8 @@ private:
     void                 addAncestorStaticHolders       ();
     void                 findHolderFunctions            ();
 
-    void                 outputStereotypes              (outputArchive&) const;
-    template <typename report>
-    void                 outputReport                   (report&) const;
 };
+
+}  // namespace stereocode
 
 #endif

@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+namespace stereocode {
+
 // A call of a method to the object itself or on a field, with the methods of the run that the call may reach
 //
 struct methodCall {
@@ -111,5 +113,7 @@ typeCounts                  countTypeStereotypes  (const std::vector<stereotypeL
 methodCountSummary          summarizeMethodCounts (const std::vector<int>&);
 stereotypeList              classifyType          (const typeCounts&, int);
 stereotypeList              classifyFreeFunction  (const freeFunctionFacts&);
+
+}  // namespace stereocode
 
 #endif

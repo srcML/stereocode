@@ -20,6 +20,8 @@
 
 // The st:stereotype attributes of the elements of a srcML unit, in place of those of an earlier run
 
+namespace stereocode {
+
 // The stereotypes of one element of a unit
 //
 struct stereotypeAnnotation {
@@ -30,5 +32,7 @@ struct stereotypeAnnotation {
 bool        mayHoldStereotypes          (std::string_view);
 void        removeStereotypes           (xmlNode*);
 std::string withStereotypeAttributes    (std::string_view, const std::vector<stereotypeAnnotation>&);
+
+}  // namespace stereocode
 
 #endif

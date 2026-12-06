@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+using namespace stereocode;
+
 using parts = std::vector<std::string>;
 
 TEST_CASE("a qualified name splits at the separators of its language outside generic argument lists") {

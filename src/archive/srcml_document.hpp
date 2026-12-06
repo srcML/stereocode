@@ -19,6 +19,8 @@
 #include <string>
 #include <string_view>
 
+namespace stereocode {
+
 // Frees a document with its nodes
 //
 struct documentDeleter {
@@ -46,5 +48,7 @@ private:
     xmlNode*                element{nullptr};   // The unit element of a parsed unit, or the copied element
     xmlNode*                original{nullptr};  // The element of the parsed unit that the element of this document stands for
 };
+
+}  // namespace stereocode
 
 #endif

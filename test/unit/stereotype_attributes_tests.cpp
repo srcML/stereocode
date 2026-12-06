@@ -13,6 +13,8 @@
 #include <stdexcept>
 #include <string>
 
+using namespace stereocode;
+
 namespace {
     const std::string srcNamespaceDeclaration = R"(xmlns="http://www.srcML.org/srcML/src")";
     const std::string stereotypeDeclaration   = R"(xmlns:st="http://www.srcML.org/srcML/stereotype")";

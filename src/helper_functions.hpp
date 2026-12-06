@@ -16,6 +16,8 @@
 #include <string_view>
 #include <vector>
 
+namespace stereocode {
+
 namespace HELPERS {
     std::string                     escapeCSV                     (const std::string&);
     int                             extractFirstLineNumber        (const std::string&);
@@ -28,5 +30,7 @@ namespace HELPERS {
     std::string                     signatureSlots                (int);
     std::string                     conversionTypeOf              (const std::string&);
 };
+
+}  // namespace stereocode
 
 #endif

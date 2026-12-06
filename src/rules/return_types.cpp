@@ -11,6 +11,8 @@
 
 #include <algorithm>
 
+namespace stereocode {
+
 // Checks whether a return type, without specifiers and whitespace, is Boolean in the unit language
 //
 bool isBooleanType(const std::string& language, const std::string& type) {
@@ -50,3 +52,5 @@ bool isNonVoidType(const std::string& language, const std::string& type, const s
 bool isSpelledAsMacro(const std::string& name) {
     return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; });
 }
+
+}  // namespace stereocode

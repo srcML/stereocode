@@ -11,8 +11,8 @@
 #include "stereotypes_analyzer.hpp"
 #include "output/annotated_unit.hpp"
 #include "output/csv_report.hpp"
+#include "output/json_report.hpp"
 #include "helper_functions.hpp"
-#include "archive/input_archive.hpp"
 #include "ordered_pool.hpp"
 #include "archive/output_archive.hpp"
 #include "model/qualified_name.hpp"
@@ -24,16 +24,17 @@
 
 #include <algorithm>
 #include <future>
-#include <iostream>
 #include <iterator>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string_view>
-#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+namespace stereocode {
 
 namespace {
     // Units per worker that wait for a worker, so that every worker finds a unit while few units wait in memory
@@ -96,29 +97,14 @@ namespace {
 //
 stereotypesAnalyzer::stereotypesAnalyzer(const options& settings_) : settings{settings_}, tables{settings_} {}
 
-// Computes the stereotypes of the input archive and writes the requested CSV reports and srcML output archive
+// Computes the stereotypes of a srcML input, which the analyzer keeps for its output archives
 //
-void stereotypesAnalyzer::run() {
-    archivePtr input = openInputArchive(settings.inputFile);
-
-    // Created before the analysis, so that an output that cannot be written stops the run at once
-    std::optional<outputArchive> output;
-    if (!settings.disableSrcmlOutput) output.emplace(settings.outputFile, input.get());
-    std::optional<csvReports> reports;
-    if (settings.csvReport || settings.verboseReport) reports.emplace(settings.outputFile, settings.freeFunctions, settings.verboseReport);
-    std::optional<txtReports> textReports;
-    if (settings.txtReport) textReports.emplace(settings.outputFile, settings.freeFunctions);
+void stereotypesAnalyzer::analyze(srcmlInput input_) {
+    source.emplace(std::move(input_));
+    archivePtr input = source->open();
 
     // The check reads the whole input on a thread of its own, so that it delays no error before the analysis
-    std::future<void> wellFormed = std::async(std::launch::async, checkWellFormed, settings.inputFile);
-
-    // Verbose output
-    if (settings.verboseReport) {
-        tables.primitiveTypes.outputPrimitives();
-        tables.ignorableCalls.outputIgnorableCalls();
-        tables.typeSpecifiers.outputSpecifiers();
-        tables.fieldQueries.outputQueryMethods();
-    }
+    std::future<void> wellFormed = std::async(std::launch::async, [this] { source->checkWellFormed(); });
 
     int analyzedUnits = 0;
     try {
@@ -129,7 +115,7 @@ void stereotypesAnalyzer::run() {
         wellFormed.get();
         throw;
     }
-    if (analyzedUnits == 0) std::cerr << "Warning: " << settings.inputFile << " holds no unit in C, C++, C#, Java, Python, JavaScript, or TypeScript\n";
+    if (analyzedUnits == 0) settings.warn(source->name() + " holds no unit in C, C++, C#, Java, Python, JavaScript, or TypeScript");
     input.reset();
     wellFormed.get();
     indexTypes();
@@ -172,27 +158,15 @@ void stereotypesAnalyzer::run() {
     for (typeModel& type : types)
         if (isLabeled(type)) labeledTypes.push_back(&type);
     stereotypes.computeTypeStereotypes(labeledTypes);
-    if (settings.verboseReport) stereotypes.outputLargeClassThreshold();
+    std::ostringstream threshold;
+    stereotypes.outputLargeClassThreshold(threshold);
+    thresholdDescription = threshold.str();
 
     // Analyze and compute stereotypes for free functions
     if (settings.freeFunctions) {
         for (auto& f : freeFunctions) f.findDataFreeFunctionAfterCollection(globals, valueTypes, archiveNames[f.getUnitLanguage()]);
         stereotypes.computeFreeFunctionStereotypes(freeFunctions);
     }
-
-    if (reports) outputReport(*reports);
-    if (textReports) outputReport(*textReports);
-    if (output) {
-        outputStereotypes(*output);
-        output->close();
-    }
-    if (reports) reports->close();
-    if (textReports) textReports->close();
-
-    // Each output replaces its file only once every output is complete, and the reports go first, since -o may name the input
-    if (reports) reports->publish();
-    if (textReports) textReports->publish();
-    if (output) output->publish();
 }
 
 // Finds the types and free functions of every unit on the worker threads, merges them in the order of the units, and gives the number of analyzed units
@@ -228,6 +202,7 @@ int stereotypesAnalyzer::findModels(srcml_archive* input) {
         });
     }
     while (pool.pending() > 0) mergeModels(pool.next());
+    unitCount = unitNumber;
     return analyzedUnits;
 }
 
@@ -268,7 +243,7 @@ void stereotypesAnalyzer::mergeModels(unitModels models) {
     declaredTypeNames.merge(models.declaredTypeNames);
     for (indexedAlias& alias : models.aliases) typeNames.addAlias(std::move(alias));
     for (typeImport& import : models.typeImports) typeNames.addImport(std::move(import));
-    if (!models.warning.empty()) std::cerr << "Warning: " << models.warning << '\n';
+    if (!models.warning.empty()) settings.warn(models.warning);
 }
 
 // Indexes the names of the types, whose positions in the index are their positions in types
@@ -540,32 +515,53 @@ void stereotypesAnalyzer::findInheritedDataMembers(std::size_t position, std::ve
     walk[position] = inheritance::done;
 }
 
-// Writes the rows of the types and, with free functions, the rows of the free functions to the CSV or text reports
+// Gets the types that the analysis labels, which the reports hold in the order of the input
 //
-template <typename report>
-void stereotypesAnalyzer::outputReport(report& reports) const {
+std::vector<const typeModel*> stereotypesAnalyzer::reportedTypes() const {
     std::vector<const typeModel*> labeledTypes;
     for (const typeModel& type : types)
         if (isLabeled(type)) labeledTypes.push_back(&type);
+    return labeledTypes;
+}
 
-    reports.writeTypes(labeledTypes);
-    if (!settings.freeFunctions) return;
-
-    // The CSV report names the type of each static method
-    if constexpr (std::is_same_v<report, csvReports>) {
-        reports.writeFreeFunctions(freeFunctions, types);
-        reports.writeFreeFunctions(cClassMethods, types);
+// Gets the free functions of the reports, none unless the analysis labels the free functions
+//
+std::vector<const functionModel*> stereotypesAnalyzer::reportedFunctions() const {
+    std::vector<const functionModel*> functions;
+    if (settings.freeFunctions) {
+        for (const std::vector<functionModel>* list : {&freeFunctions, &cClassMethods})
+            for (const functionModel& function : *list) functions.push_back(&function);
     }
-    else {
-        reports.writeFreeFunctions(freeFunctions);
-        reports.writeFreeFunctions(cClassMethods);
+    return functions;
+}
+
+// Writes a report of the labeled types, of the free functions, or of the settings in use
+//
+void stereotypesAnalyzer::writeReport(reportKind kind, const textSink& report) const {
+    switch (kind) {
+        case reportKind::json:                    report(jsonReport(reportedTypes(), reportedFunctions(), types));     break;
+        case reportKind::typeCsv:                 writeTypeCsv(reportedTypes(), false, report);                        break;
+        case reportKind::detailedTypeCsv:         writeTypeCsv(reportedTypes(), true, report);                         break;
+        case reportKind::freeFunctionCsv:         writeFreeFunctionCsv(reportedFunctions(), types, false, report);     break;
+        case reportKind::detailedFreeFunctionCsv: writeFreeFunctionCsv(reportedFunctions(), types, true, report);      break;
+        case reportKind::typeTxt:                 writeTypeTxt(reportedTypes(), report);                               break;
+        case reportKind::freeFunctionTxt:         writeFreeFunctionTxt(reportedFunctions(), report);                   break;
+        case reportKind::settings: {
+            std::ostringstream lists;
+            tables.primitiveTypes.outputPrimitives(lists);
+            tables.ignorableCalls.outputIgnorableCalls(lists);
+            tables.typeSpecifiers.outputSpecifiers(lists);
+            tables.fieldQueries.outputQueryMethods(lists);
+            report(lists.str() + thresholdDescription);
+            break;
+        }
     }
 }
 
-// Writes every unit of the input archive, with the stereotype attributes of its labeled elements, to the output archive
-// The workers annotate the units, and the units go to the output archive in the order of the input archive
+// Writes every unit of the input, with the stereotype attributes of its labeled elements, to an output archive and completes that archive
+// The workers annotate the units, and the units go to the output archive in the order of the input
 //
-void stereotypesAnalyzer::outputStereotypes(outputArchive& output) const {
+void stereotypesAnalyzer::writeArchive(outputArchive& output) const {
     // Labels of the types, methods, and free functions by unit
     std::unordered_map<int, std::vector<stereotypeAnnotation>> annotations;
     auto addLabel = [&annotations](const elementLocation& location, const std::string& stereotypes) {
@@ -584,7 +580,8 @@ void stereotypesAnalyzer::outputStereotypes(outputArchive& output) const {
             if (function.getLocation()) addLabel(*function.getLocation(), function.getStereotypesString());
     }
 
-    archivePtr input = openInputArchive(settings.inputFile);
+    archivePtr input = source->open();
+    output.open(input.get());
     orderedPool<annotatedUnit> pool(settings.threads);
     int unitNumber = 0;
     for (unitPtr unit(srcml_archive_read_unit(input.get())); unit; unit.reset(srcml_archive_read_unit(input.get()))) {
@@ -601,4 +598,7 @@ void stereotypesAnalyzer::outputStereotypes(outputArchive& output) const {
         });
     }
     while (pool.pending() > 0) output.write(pool.next());
+    output.close();
 }
+
+}  // namespace stereocode

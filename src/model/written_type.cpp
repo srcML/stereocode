@@ -11,6 +11,8 @@
 
 #include <cctype>
 
+namespace stereocode {
+
 // Adds text to the end of a type, as a part of its own after a name and otherwise to the text of the last part
 //
 void addText(writtenType& type, std::string_view text) {
@@ -60,3 +62,5 @@ std::string withoutQualifiers(const std::string& types) {
     }
     return bare;
 }
+
+}  // namespace stereocode

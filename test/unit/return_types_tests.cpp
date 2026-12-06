@@ -10,6 +10,8 @@
 #include "doctest.h"
 #include "rules/return_types.hpp"
 
+using namespace stereocode;
+
 TEST_CASE("Boolean return types are the Boolean types of each language") {
     CHECK(isBooleanType("C++", "bool"));
     CHECK(isBooleanType("C++", "_Bool"));

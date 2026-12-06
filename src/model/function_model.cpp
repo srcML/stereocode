@@ -28,6 +28,8 @@
 #include <string_view>
 #include <utility>
 
+namespace stereocode {
+
 namespace {
     // Tells whether a C# parameter type carries the modifier out or ref, which passes the argument by reference
     // srcML puts the modifier of a qualified type name inside the name
@@ -2151,20 +2153,17 @@ std::string functionModel::getStereotypesString() const {
     return stereotypesString;
 }
 
-// Gets the specifiers of the function, separated by spaces, for the verbose report, where const tells a C++ const method, while const and
-// the other qualifiers of the return type, as of const char* f(), stay in the return type
+// Gets the specifiers of the function for the reports, where const tells a C++ const method, while const and the other qualifiers of the
+// return type, as of const char* f(), stay in the return type
 //
-std::string functionModel::getSpecifiersString() const {
+std::vector<std::string> functionModel::getReportSpecifiers() const {
     std::vector<std::string> written;
     for (const std::string& s : specifiers)
         if (!qualifiesType(s, unitLanguage)) written.push_back(s);
     if (methodConst) written.emplace_back("const");
     for (const std::string& misread : misreadVirtualSpecifiers())
         if (std::find(written.begin(), written.end(), misread) == written.end()) written.push_back(misread);
-
-    std::string specifierString;
-    for (const std::string& s : written) specifierString += (specifierString.empty() ? "" : " ") + s;
-    return specifierString;
+    return written;
 }
 
 // Gets override and final after a C++ trailing return type, as in auto f() -> int override, which srcML reads as names of the type
@@ -2194,19 +2193,17 @@ std::string functionModel::getReturnTypeParsed() const {
     return returnTypeString;
 }
 
-// Gets the attributes, annotations, or decorators of the function, separated by semicolons, since an attribute may hold spaces, for the
-// verbose report
+// Gets the attributes, annotations, or decorators of the function for the reports, each with single spaces between its words
 //
-std::string functionModel::getAttributesOrAnnotationsString() const {
-    std::string attributesOrAnnotationsString;
+std::vector<std::string> functionModel::getReportAttributes() const {
+    std::vector<std::string> attributes;
     for (const std::string& a : attributesOrAnnotations) {
         std::istringstream words(a);
         std::string attribute;
         for (std::string word; words >> word;) attribute += (attribute.empty() ? "" : " ") + word;
-        if (!attributesOrAnnotationsString.empty()) attributesOrAnnotationsString += ";";
-        attributesOrAnnotationsString += attribute;
+        attributes.push_back(attribute);
     }
-    return attributesOrAnnotationsString;
+    return attributes;
 }
 
 // Gets the types of other classes that make the function a collaborator, namely of its data members, parameters, locals, return type, and
@@ -2268,3 +2265,5 @@ std::string functionModel::getReportReturnType() const {
 int functionModel::getParameterCount() const {
     return static_cast<int>(dynamic ? dynamicParameterTypes.size() : parameterTypes.size());
 }
+
+}  // namespace stereocode

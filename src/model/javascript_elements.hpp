@@ -21,6 +21,8 @@
 // The srcML markup of JavaScript and TypeScript: a TypeScript annotation follows its name as a ts:type element, a method reaches its object
 // through this, and srcML marks true and false as names
 
+namespace stereocode {
+
 const xmlNode*              typeAnnotationOf            (const xmlNode*);
 std::string                 javascriptTypeOf            (const xmlNode*);
 std::string                 javascriptDeclaredType      (const xmlNode*);
@@ -36,5 +38,7 @@ std::string                 unnamedMethodName           (const xmlNode*);
 std::vector<std::string>    templateLiteralNames        (const std::string&);
 std::vector<const xmlNode*> patternDeclarations         (const xmlNode*);
 std::string                 withoutOptionalChaining     (std::string);
+
+}  // namespace stereocode
 
 #endif

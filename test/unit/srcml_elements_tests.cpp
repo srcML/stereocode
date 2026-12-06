@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+using namespace stereocode;
+
 namespace {
     // Gets the parameter list of a parsed unit
     //

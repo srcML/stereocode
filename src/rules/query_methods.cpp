@@ -10,9 +10,11 @@
 #include "rules/query_methods.hpp"
 
 #include <algorithm>
-#include <iostream>
+#include <ostream>
 #include <vector>
 #include <string_view>
+
+namespace stereocode {
 
 namespace {
     // Gets the method of a call, the name after its last access operator
@@ -71,17 +73,17 @@ std::istream& operator>>(std::istream& in, queryMethods& methods) {
     return in >> methods.userMethods;
 }
 
-// Outputs the lists of query methods to stderr for debugging purposes
+// Writes the lists of query methods in use
 //
-void queryMethods::outputQueryMethods() const {
-    std::cerr << "---Query Methods---";
+void queryMethods::outputQueryMethods(std::ostream& out) const {
+    out << "---Query Methods---";
     std::unordered_map<std::string, std::vector<std::string>> lists;
     for (const auto& [language, methods] : defaultMethods) lists[language].assign(methods.begin(), methods.end());
     for (const auto& [language, methods] : countedMethods)
         for (const auto& [method, arguments] : methods) lists[language].push_back(method + "/" + std::to_string(arguments));
-    printLanguageLists(std::cerr, lists);
-    userMethods.print(std::cerr);
-    std::cerr << "\n\n";
+    printLanguageLists(out, lists);
+    userMethods.print(out);
+    out << "\n\n";
 }
 
 // The methods of the strings, containers, and objects of each language that return a value about the object
@@ -116,3 +118,5 @@ void queryMethods::initializeQueryMethods() {
                                      {"__reduce__", 0}, {"__reduce_ex__", 1}, {"__getstate__", 0}}});
     rootFunctions.insert({"C#", {{"Equals", 2}, {"ReferenceEquals", 2}}});
 }
+
+}  // namespace stereocode

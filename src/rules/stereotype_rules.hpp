@@ -18,6 +18,8 @@
  #include <optional>
  #include <vector>
 
+namespace stereocode {
+
  // The number of methods of a type that the type stereotype rules count
  std::size_t countedMethods(const std::vector<functionModel>&);
  
@@ -27,12 +29,14 @@
     void computeMethodStereotypes         (std::vector<typeModel>&, const calledMethods&);
     void computeTypeStereotypes          (const std::vector<typeModel*>&             );
     void computeFreeFunctionStereotypes  (std::vector<functionModel>&                );
-    void outputLargeClassThreshold       () const;
+    void outputLargeClassThreshold       (std::ostream&) const;
  private:
     std::optional<int>  largeClassThreshold;  // Method threshold of -l for the large type stereotype (e.g., large-class)
     methodCountSummary  methodSummary;        // Methods per class of the run, or per labeled type without a class, which give the threshold without -l
     bool                thresholdOverClasses{false};  // The run has a class, so methodSummary counts the classes alone
  }; 
- 
+
+}  // namespace stereocode
+
  #endif
  

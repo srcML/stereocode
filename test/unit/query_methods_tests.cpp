@@ -12,6 +12,8 @@
 
 #include <sstream>
 
+using namespace stereocode;
+
 namespace {
     // Gets the default query methods with the entries of a user list file held in a string
     //

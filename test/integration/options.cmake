@@ -19,12 +19,12 @@ function(check_version_without_input)
     endif()
 endfunction()
 
-# A run without the input archive, an input archive whose name does not end in .xml, and a count of -l outside 1 to 2147483647
+# An input archive that does not exist or whose name does not end in .xml, and a count of -l outside 1 to 2147483647
 # stop with a message and write no output
 function(check_rejected_arguments)
-    run_stereocode()
-    if(RUN_EXIT STREQUAL "0" OR NOT RUN_ERROR MATCHES "input-archive is required")
-        message(FATAL_ERROR "Expected a run without the input archive to fail\nexit: ${RUN_EXIT}\nstderr: ${RUN_ERROR}")
+    run_stereocode(missing.xml)
+    if(RUN_EXIT STREQUAL "0" OR NOT RUN_ERROR MATCHES "File does not exist: missing.xml")
+        message(FATAL_ERROR "Expected a run on a missing input archive to fail\nexit: ${RUN_EXIT}\nstderr: ${RUN_ERROR}")
     endif()
 
     file(WRITE "${WORK_DIR}/input.srcml" "${SAMPLE_INPUT}")

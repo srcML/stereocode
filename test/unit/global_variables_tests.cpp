@@ -12,6 +12,8 @@
 
 #include <string>
 
+using namespace stereocode;
+
 namespace {
     // Gets the declaration of a global of a unit that every unit reaches
     //

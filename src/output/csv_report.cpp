@@ -9,14 +9,9 @@
 
 #include "output/csv_report.hpp"
 #include "helper_functions.hpp"
-#include "output/output_names.hpp"
-#include "model/qualified_name.hpp"
-#include "rules/stereotype_rules.hpp"
+#include "output/element_facts.hpp"
 
-#include <algorithm>
-#include <iterator>
-#include <set>
-#include <unordered_set>
+namespace stereocode {
 
 namespace {
     const char* const header =
@@ -52,257 +47,173 @@ namespace {
         return line != -1 ? std::to_string(line) : "N/A";
     }
 
+    // Gets the items of a list with a separator between them
+    //
+    std::string joined(const std::vector<std::string>& list, char separator = ' ') {
+        std::string text;
+        for (const std::string& item : list) {
+            if (&item != &list.front()) text += separator;
+            text += item;
+        }
+        return text;
+    }
+
     // Gets the items of a list separated by spaces, or N/A for an empty list
     //
-    template <typename items>
-    std::string listOrNotApplicable(const items& list) {
-        std::string text;
-        for (const std::string& item : list) text += (text.empty() ? "" : " ") + item;
-        return orNotApplicable(text);
+    std::string listOrNotApplicable(const std::vector<std::string>& list) {
+        return orNotApplicable(joined(list));
     }
 
-    // Gets the signatures of calls in the order of the code, separated by spaces, or N/A without calls
-    //
-    std::string callsOrNotApplicable(std::vector<const callModel*> calls) {
-        std::stable_sort(calls.begin(), calls.end(), [](const callModel* a, const callModel* b) { return a->getPosition() < b->getPosition(); });
-        std::vector<std::string> signatures;
-        for (const callModel* call : calls) signatures.push_back(call->getSignature());
-        return listOrNotApplicable(signatures);
+    std::string trueOrFalse(bool fact) {
+        return fact ? "True" : "False";
     }
 
-    // Gets pointers to the calls of lists
+    // Gets the two columns of a type in the plain report, or N/A in each for the rows of the free functions
     //
-    std::vector<const callModel*> callsOf(std::initializer_list<const std::vector<callModel>*> lists) {
-        std::vector<const callModel*> calls;
-        for (const std::vector<callModel>* list : lists)
-            for (const callModel& call : *list) calls.push_back(&call);
-        return calls;
+    columns typeColumns(const typeModel* type) {
+        if (!type) return columns(2, "N/A");
+        return {type->getName().empty() ? "N/A" : type->getName()[0], type->getStereotypesString()};
     }
 
-    // Gets the calls to other code: every call of the function but the calls to its own type, the calls on its data members, and the calls
-    // that create objects, which columns of their own list
+    // Gets the two columns of a function in the plain report, or N/A in each for the row of a type without methods
     //
-    std::vector<const callModel*> callsToOtherCode(const functionModel& function) {
-        std::unordered_set<int> listedElsewhere;
-        for (const std::vector<callModel>* calls : {&function.getFunctionCalls(), &function.getInheritedCalls(), &function.getDataMemberCalls(),
-                                                    &function.getNewConstructorCalls()})
-            for (const callModel& call : *calls) listedElsewhere.insert(call.getPosition());
-
-        std::vector<const callModel*> calls;
-        for (const callModel& call : function.getEveryCall())
-            if (listedElsewhere.count(call.getPosition()) == 0) calls.push_back(&call);
-        return calls;
+    columns functionColumns(const functionModel* function) {
+        if (!function) return columns(2, "N/A");
+        return {orNotApplicable(function->getReportName()), function->getStereotypesString()};
     }
 
-    // Gets the classes of the objects that the function creates, with new or by a call of a class, in the order of the code
+    // Gets the type columns of Stereocode 1.0 in the verbose report, or N/A in every column for the rows of free functions outside types
     //
-    std::string createdObjectsOrNotApplicable(const functionModel& function) {
-        std::vector<const callModel*> calls = callsOf({&function.getNewConstructorCalls()});
-        std::stable_sort(calls.begin(), calls.end(), [](const callModel* a, const callModel* b) { return a->getPosition() < b->getPosition(); });
-        std::vector<std::string> classes;
-        for (const callModel* call : calls) classes.push_back(withoutGenericArguments(call->getName()[3]));
-        return listOrNotApplicable(classes);
+    columns typeColumns(const typeFacts* type) {
+        if (!type) return columns(typeColumnCount, "N/A");
+        return {orNotApplicable(type->fileName),
+                orNotApplicable(type->name),
+                listOrNotApplicable(type->stereotypes),
+                listOrNotApplicable(type->parents),
+                listOrNotApplicable(type->inheritedParents),
+                trueOrFalse(type->unknownParent),
+                listOrNotApplicable(type->inheritedMethodSignatures)};
     }
 
-    // Gets what the returns of the function give back: a data member, the object itself, a created object, a parameter, or another expression
+    // Gets the columns of a type that follow the columns of Stereocode 1.0
     //
-    std::string returnsOrNotApplicable(const functionModel& function) {
-        std::vector<std::string> kinds;
-        if (function.hasSimpleReturn())                                                    kinds.emplace_back("data-member");
-        if (function.isObjectReturned())                                                   kinds.emplace_back("object");
-        if (function.isNewReturned() || function.isVariableCreatedAndReturnedWithNew())    kinds.emplace_back("created-object");
-        if (function.isParameterReturned())                                                kinds.emplace_back("parameter");
-        if (function.hasComplexReturn() || function.hasParameterComplexReturn())           kinds.emplace_back("expression");
-        return listOrNotApplicable(kinds);
-    }
-
-    // Gets the type columns of a type, or N/A in every column for the rows of free functions outside types
-    // The file of a type is the file of its first part, and the verbose name of a nested type holds the types around it without generic arguments
-    //
-    columns typeColumns(const typeModel* type, bool verbose) {
-        if (!type) return columns(verbose ? typeColumnCount : 2, "N/A");
-
-        const std::vector<std::string>& name = type->getName();
-        if (!verbose) return {name.empty() ? "N/A" : name[0], type->getStereotypesString()};
-
-        const bool inheritsSignatures = !type->getInheritedMethodSignatures().empty() || !type->getInheritedDeclMethodSignatures().empty();
-        return {type->getPartFileNames().empty() ? "N/A" : orNotApplicable(type->getPartFileNames().front()),
-                name.empty() ? "N/A" : withoutGenericArguments(name[1]),
-                orNotApplicable(type->getStereotypesString()),
-                type->getParentNames().empty() ? "N/A" : type->getParentsString(false),
-                type->getInheritedParentNames().empty() ? "N/A" : type->getParentsString(true),
-                type->hasUnknownParent() ? "True" : "False",
-                inheritsSignatures ? type->getInheritedMethodSignaturesString() : "N/A"};
-    }
-
-    // Gets the columns of a type that follow the columns of Stereocode 1.0, where the method count is the count of the type stereotype rules
-    //
-    columns typeExtraColumns(const typeModel* type) {
+    columns typeExtraColumns(const typeFacts* type) {
         if (!type) return columns(typeExtraColumnCount, "N/A");
-        return {orNotApplicable(type->getStructure()),
-                lineOrNotApplicable(type->getLineNumber()),
-                std::to_string(countedMethods(type->getMethods())),
-                listOrNotApplicable(type->dataMemberNames())};
+        return {orNotApplicable(type->kind),
+                lineOrNotApplicable(type->line),
+                std::to_string(type->methodCount),
+                listOrNotApplicable(type->dataMembers)};
     }
 
-    // Gets the function columns of a function, or N/A in every column for the row of a type without methods
-    // The name is the name of the function without its type, namespaces, and generic arguments, as in the signatures, and a C# accessor
-    // takes the name of its property, as Count.get
+    // Gets the function columns of Stereocode 1.0 in the verbose report, or N/A in every column for the row of a type without methods
+    // A semicolon separates the attributes, since an attribute may hold spaces
     //
-    columns functionColumns(const functionModel* function, bool verbose) {
-        if (!function) return columns(verbose ? functionColumnCount : 2, "N/A");
-
-        const std::string name = orNotApplicable(function->getReportName());
-        if (!verbose) return {name, function->getStereotypesString()};
-
-        return {orNotApplicable(function->getFileName()),
-                name,
-                function->getStereotypesString(),
-                lineOrNotApplicable(function->getLineNumber()),
-                orNotApplicable(function->getReportSignature()),
-                orNotApplicable(function->getUnitLanguage()),
-                orNotApplicable(function->getParametersList()),
-                orNotApplicable(function->getReportReturnType()),
-                orNotApplicable(function->getSpecifiersString()),
-                callsOrNotApplicable(callsToOtherCode(*function)),
-                callsOrNotApplicable(callsOf({&function->getFunctionCalls(), &function->getInheritedCalls()})),
-                orNotApplicable(function->getAttributesOrAnnotationsString()),
-                function->isFieldUsed() ? "True" : "False",
-                function->getFieldsModifiedCount() > 0 ? "True" : "False",
-                function->getDataMemberCalls().empty() ? "False" : "True"};
+    columns functionColumns(const functionFacts* function) {
+        if (!function) return columns(functionColumnCount, "N/A");
+        return {orNotApplicable(function->fileName),
+                orNotApplicable(function->name),
+                joined(function->stereotypes),
+                lineOrNotApplicable(function->line),
+                orNotApplicable(function->signature),
+                orNotApplicable(function->language),
+                orNotApplicable(function->parameterList),
+                orNotApplicable(function->returnType),
+                listOrNotApplicable(function->specifiers),
+                listOrNotApplicable(function->callsToOtherCode),
+                listOrNotApplicable(function->callsToOwnType),
+                orNotApplicable(joined(function->attributes, ';')),
+                trueOrFalse(function->objectStateUsed),
+                trueOrFalse(!function->dataMembersWritten.empty()),
+                trueOrFalse(!function->callsOnDataMembers.empty())};
     }
 
-    // Gets the last name of a qualified type name without its generic arguments, as Inner of Outer::Inner<T>
+    // Gets the columns of a function that follow the columns of Stereocode 1.0
     //
-    std::string simpleTypeName(const std::string& typeName) {
-        const std::string name = withoutGenericArguments(typeName);
-        const std::size_t separator = name.find_last_of(".:");
-        return separator == std::string::npos ? name : name.substr(separator + 1);
-    }
-
-    // Gets the types of other classes that make a function a collaborator, without the type that holds the function, which the model of a
-    // static method takes for another class
-    //
-    std::set<std::string> collaboratorTypesOf(const functionModel& function, const typeModel* type) {
-        std::set<std::string> types = function.getCollaboratorTypes();
-        if (!type || type->getName().empty()) return types;
-
-        const std::string own = simpleTypeName(type->getName()[1]);
-        for (auto it = types.begin(); it != types.end();) it = simpleTypeName(*it) == own ? types.erase(it) : std::next(it);
-        return types;
-    }
-
-    // Gets the columns of a function that follow the columns of Stereocode 1.0, given the type that holds the function, if any
-    //
-    columns functionExtraColumns(const functionModel* function, const typeModel* type) {
+    columns functionExtraColumns(const functionFacts* function) {
         if (!function) return columns(functionExtraColumnCount, "N/A");
-
-        const variableUses& uses = function->getVariableUses();
-        return {lineOrNotApplicable(function->getEndLineNumber()),
-                std::to_string(function->getNonCommentStatementsCount()),
-                std::to_string(function->getParameterCount()),
-                listOrNotApplicable(uses.dataMembersUsed),
-                listOrNotApplicable(uses.dataMembersWritten),
-                callsOrNotApplicable(callsOf({&function->getDataMemberCalls()})),
-                listOrNotApplicable(uses.parametersUsed),
-                listOrNotApplicable(uses.parametersWritten),
-                listOrNotApplicable(uses.globalsUsed),
-                listOrNotApplicable(uses.globalsWritten),
-                createdObjectsOrNotApplicable(*function),
-                returnsOrNotApplicable(*function),
-                listOrNotApplicable(collaboratorTypesOf(*function, type))};
-    }
-
-    // Gets the type whose body holds a function, as the class of a static method, by the place of their elements in the unit, or null
-    //
-    const typeModel* enclosingType(const functionModel& function, const std::vector<typeModel>& types) {
-        if (!function.getLocation()) return nullptr;
-
-        const elementLocation& place = *function.getLocation();
-        const typeModel* innermost = nullptr;
-        std::size_t depth = 0;
-        for (const typeModel& type : types) {
-            for (const elementLocation& part : type.getLocations()) {
-                const bool holds = part.unitNumber == place.unitNumber && part.path.size() < place.path.size() &&
-                                   std::equal(part.path.begin(), part.path.end(), place.path.begin());
-                if (holds && part.path.size() >= depth) {
-                    innermost = &type;
-                    depth     = part.path.size();
-                }
-            }
-        }
-        return innermost;
+        return {lineOrNotApplicable(function->endLine),
+                std::to_string(function->statementCount),
+                std::to_string(function->parameterCount),
+                listOrNotApplicable(function->dataMembersUsed),
+                listOrNotApplicable(function->dataMembersWritten),
+                listOrNotApplicable(function->callsOnDataMembers),
+                listOrNotApplicable(function->parametersUsed),
+                listOrNotApplicable(function->parametersWritten),
+                listOrNotApplicable(function->globalsUsed),
+                listOrNotApplicable(function->globalsWritten),
+                listOrNotApplicable(function->createdObjects),
+                listOrNotApplicable(function->returns),
+                listOrNotApplicable(function->collaboratorTypes)};
     }
 
     // Writes one row with the given columns
     //
-    void writeRow(stagedFile& report, std::initializer_list<const columns*> parts) {
+    void writeRow(const textSink& report, std::initializer_list<columns> parts) {
         std::string row;
-        for (const columns* part : parts) {
-            for (const std::string& column : *part) {
+        for (const columns& part : parts) {
+            for (const std::string& column : part) {
                 if (!row.empty()) row += ',';
                 row += HELPERS::escapeCSV(column);
             }
         }
-        report.write(row + '\n');
+        report(row + '\n');
     }
 
-    // Writes the row of a function, or of a type without methods, with the type columns before the function columns as in Stereocode 1.0
-    // and the further columns of the type and the function after them
+    // Writes a row of the plain report, with the columns of the type before those of the function
     //
-    void writeRow(stagedFile& report, const typeModel* type, const functionModel* function, bool verbose) {
-        const columns typePart     = typeColumns(type, verbose);
-        const columns functionPart = functionColumns(function, verbose);
-        if (!verbose) {
-            writeRow(report, {&typePart, &functionPart});
-            return;
-        }
-        const columns typeExtra     = typeExtraColumns(type);
-        const columns functionExtra = functionExtraColumns(function, type);
-        writeRow(report, {&typePart, &functionPart, &typeExtra, &functionExtra});
+    void writePlainRow(const textSink& report, const typeModel* type, const functionModel* function) {
+        writeRow(report, {typeColumns(type), functionColumns(function)});
+    }
+
+    // Writes a row of the verbose report, with the type columns before the function columns as in Stereocode 1.0 and the further columns
+    // of the type and the function after them
+    //
+    void writeVerboseRow(const textSink& report, const typeFacts* type, const functionFacts* function) {
+        writeRow(report, {typeColumns(type), functionColumns(function), typeExtraColumns(type), functionExtraColumns(function)});
     }
 }
 
-// Creates the reports beside the srcML output archive, so that a report that cannot be written stops the run before any work
+// Writes the header and a row for each method of each type, or one row for a type without methods, in the order of the types
 //
-csvReports::csvReports(const std::string& outputFile, bool freeFunctions, bool verbose_) :
-    verbose{verbose_}, typeReport{reportNamesFor(outputFile, ".csv").types} {
-    typeReport.write(verbose ? verboseHeader : header);
-    if (freeFunctions) {
-        freeFunctionReport.emplace(reportNamesFor(outputFile, ".csv").freeFunctions);
-        freeFunctionReport->write(verbose ? verboseHeader : header);
-    }
-}
-
-// Writes a row for each method of each type, or one row for a type without methods, in the order of the types
-//
-void csvReports::writeTypes(const std::vector<const typeModel*>& types) {
+void writeTypeCsv(const std::vector<const typeModel*>& types, bool verbose, const textSink& report) {
+    report(verbose ? verboseHeader : header);
     for (const typeModel* type : types) {
-        if (type->getMethods().empty()) writeRow(typeReport, type, nullptr, verbose);
-        for (const functionModel& method : type->getMethods()) writeRow(typeReport, type, &method, verbose);
+        if (!verbose) {
+            if (type->getMethods().empty()) writePlainRow(report, type, nullptr);
+            for (const functionModel& method : type->getMethods()) writePlainRow(report, type, &method);
+            continue;
+        }
+
+        const typeFacts typeRow = factsOf(*type);
+        if (type->getMethods().empty()) writeVerboseRow(report, &typeRow, nullptr);
+        for (const functionModel& method : type->getMethods()) {
+            const functionFacts methodRow = factsOf(method, type);
+            writeVerboseRow(report, &typeRow, &methodRow);
+        }
     }
 }
 
-// Writes a row for each free function, when the reports include the free functions, where the verbose report gives the type of a static
-// method among all the types of the run
+// Writes the header and a row for each free function, where the verbose report gives the type of a static method among all the types of the run
 //
-void csvReports::writeFreeFunctions(const std::vector<functionModel>& functions, const std::vector<typeModel>& types) {
-    if (!freeFunctionReport) return;
+void writeFreeFunctionCsv(const std::vector<const functionModel*>& functions, const std::vector<typeModel>& types, bool verbose,
+                          const textSink& report) {
+    report(verbose ? verboseHeader : header);
+    for (const functionModel* function : functions) {
+        if (!verbose) {
+            writePlainRow(report, nullptr, function);
+            continue;
+        }
 
-    for (const functionModel& function : functions)
-        writeRow(*freeFunctionReport, verbose ? enclosingType(function, types) : nullptr, &function, verbose);
+        const typeModel* holder = enclosingType(*function, types);
+        const functionFacts functionRow = factsOf(*function, holder);
+        if (holder) {
+            const typeFacts typeRow = factsOf(*holder);
+            writeVerboseRow(report, &typeRow, &functionRow);
+        }
+        else {
+            writeVerboseRow(report, nullptr, &functionRow);
+        }
+    }
 }
 
-// Completes the reports in their temporary files
-//
-void csvReports::close() {
-    typeReport.close();
-    if (freeFunctionReport) freeFunctionReport->close();
-}
-
-// Moves the complete reports to their files
-//
-void csvReports::publish() {
-    typeReport.publish();
-    if (freeFunctionReport) freeFunctionReport->publish();
-}
+}  // namespace stereocode

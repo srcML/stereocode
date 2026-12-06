@@ -20,10 +20,38 @@ function(run_check)
 endfunction()
 
 # Runs stereocode in the work folder with the given arguments and sets RUN_EXIT, RUN_OUTPUT, and RUN_ERROR
+# The arguments may start with STANDARD_INPUT <file>, which sends a file of the work folder to standard input
 # A timeout turns a hang into a failure
 function(run_stereocode)
+    set(arguments ${ARGN})
+    set(standardInput "")
+    if(arguments)
+        list(GET arguments 0 first)
+        if(first STREQUAL "STANDARD_INPUT")
+            list(GET arguments 1 inputFile)
+            list(REMOVE_AT arguments 0 1)
+            set(standardInput INPUT_FILE "${WORK_DIR}/${inputFile}")
+        endif()
+    endif()
     execute_process(
-        COMMAND ${STEREOCODE} ${ARGN}
+        COMMAND ${STEREOCODE} ${arguments}
+        WORKING_DIRECTORY "${WORK_DIR}"
+        ${standardInput}
+        RESULT_VARIABLE exitCode
+        OUTPUT_VARIABLE standardOutput
+        ERROR_VARIABLE standardError
+        TIMEOUT 30
+    )
+    set(RUN_EXIT "${exitCode}" PARENT_SCOPE)
+    set(RUN_OUTPUT "${standardOutput}" PARENT_SCOPE)
+    set(RUN_ERROR "${standardError}" PARENT_SCOPE)
+endfunction()
+
+# Runs a command line of the shell in the work folder, where <stereocode> stands for the program, and sets RUN_EXIT, RUN_OUTPUT, and RUN_ERROR
+function(run_shell commandLine)
+    string(REPLACE "<stereocode>" "'${STEREOCODE}'" commandLine "${commandLine}")
+    execute_process(
+        COMMAND sh -c "${commandLine}"
         WORKING_DIRECTORY "${WORK_DIR}"
         RESULT_VARIABLE exitCode
         OUTPUT_VARIABLE standardOutput
@@ -65,6 +93,14 @@ endfunction()
 function(expect_missing fileName)
     if(EXISTS "${fileName}")
         message(FATAL_ERROR "Unexpected file ${fileName}")
+    endif()
+endfunction()
+
+# Fails if a run left the temporary file of an output in the folder
+function(expect_no_temporary_file folder)
+    file(GLOB leftovers "${folder}/*.tmp")
+    if(leftovers)
+        message(FATAL_ERROR "Unexpected temporary files ${leftovers}")
     endif()
 endfunction()
 

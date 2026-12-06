@@ -15,6 +15,8 @@
 #include "model/function_model.hpp"
 #include "model/overloads.hpp"
 
+namespace stereocode {
+
 class typeModel {
 public:
     // The parameter types of the static methods that a C++ type declares, by the name of the method
@@ -23,14 +25,13 @@ public:
                                                                      typeModel                          (const languageTables&, const std::string&, std::string);
        
     std::string                                                      getStereotypesString               ()               const;
-    std::string                                                      getParentsString                   (bool)           const;
-    std::string                                                      getInheritedMethodSignaturesString ()               const;
     std::string                                                      getStructure                       ()               const          { return structure;                              }
     std::vector<functionModel>&                                      getMethods                         ()                              { return methods;                                }
     const std::vector<functionModel>&                                getMethods                         ()               const          { return methods;                                }
     const std::string&                                               getUnitLanguage                    ()               const          { return unitLanguage;                           }
     const std::vector<std::string>&                                  getName                            ()               const          { return name;                                   }
     const std::vector<std::string>&                                  getScope                           ()               const          { return scope;                                  }
+    const std::vector<std::string>&                                  getStereotypes                     ()               const          { return stereotypes;                            }
     const std::vector<std::string>&                                  getPartFileNames                   ()               const          { return partFileNames;                          }
     const std::vector<std::size_t>&                                  getParentParts                     ()               const          { return parentParts;                            }
     const std::vector<std::vector<std::string>>&                     getParentNames                     ()               const          { return parentNames;                            } 
@@ -130,5 +131,7 @@ private:
     bool                                                    unknownParent{false};            // True if the type or one of its ancestors has a parent outside the archive, which only the verbose report reads
     bool                                                    outsideStaticImport{false};      // A static import names a type outside the archive, which may hold a function of any name
 }; 
+
+}  // namespace stereocode
 
 #endif

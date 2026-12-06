@@ -16,6 +16,8 @@
 #include <cstddef>
 #include <string>
 
+namespace stereocode {
+
 // The queries of the analysis, each an XPath per language that has it
 //
 enum class query {
@@ -55,5 +57,7 @@ public:
 private:
     std::array<std::array<std::string, queryCount>, languageCount> xpaths;   // Empty where a language has no such query
 };
+
+}  // namespace stereocode
 
 #endif

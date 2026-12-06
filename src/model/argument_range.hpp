@@ -15,6 +15,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace stereocode {
+
 // The numbers of arguments that a parameter list takes
 //
 struct argumentRange {
@@ -40,5 +42,7 @@ inline bool takes(const argumentsByName& methods, const std::string& name, int a
     return named != methods.end() &&
            std::any_of(named->second.begin(), named->second.end(), [arguments](const argumentRange& range) { return takes(range, arguments); });
 }
+
+}  // namespace stereocode
 
 #endif

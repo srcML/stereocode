@@ -15,6 +15,8 @@
 #include <stdexcept>
 #include <thread>
 
+using namespace stereocode;
+
 TEST_CASE("The pool gives the results in the order of submission") {
     orderedPool<int> pool(4);
     for (int job = 0; job < 8; ++job) {

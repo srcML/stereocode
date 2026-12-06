@@ -8,10 +8,11 @@
  */
 
 #include "output/txt_report.hpp"
-#include "output/output_names.hpp"
 
 #include <algorithm>
 #include <cctype>
+
+namespace stereocode {
 
 namespace {
     // Width of the first column, as in the text report of the ICSME 2024 paper
@@ -58,48 +59,24 @@ namespace {
     }
 }
 
-// Creates the reports beside the srcML output archive, so that a report that cannot be written stops the run before any work
-//
-txtReports::txtReports(const std::string& outputFile, bool freeFunctions) : typeReport{reportNamesFor(outputFile, ".txt").types} {
-    if (freeFunctions) {
-        freeFunctionReport.emplace(reportNamesFor(outputFile, ".txt").freeFunctions);
-        freeFunctionReport->write(row("Free Function Name:", "Free Function Stereotype:"));
-    }
-}
-
 // Writes a block for each type with its name and stereotypes, a row for each of its methods, and a line of dashes
 //
-void txtReports::writeTypes(const std::vector<const typeModel*>& types) {
+void writeTypeTxt(const std::vector<const typeModel*>& types, const textSink& report) {
     for (const typeModel* type : types) {
         const std::string typeName = type->getName().empty() ? "N/A" : type->getName()[0];
         std::string block = row("Class Name:", "Class Stereotype:") + row(typeName, type->getStereotypesString()) + '\n' +
                             row("Method Name:", "Method Stereotype:");
         for (const functionModel& method : type->getMethods()) block += row(functionName(method), method.getStereotypesString());
-        typeReport.write(block + separator);
+        report(block + separator);
     }
 }
 
-// Writes a row for each free function, when the reports include the free functions
+// Writes the header, a row for each free function, and a line of dashes
 //
-void txtReports::writeFreeFunctions(const std::vector<functionModel>& functions) {
-    if (!freeFunctionReport) return;
-
-    for (const functionModel& function : functions) freeFunctionReport->write(row(functionName(function), function.getStereotypesString()));
+void writeFreeFunctionTxt(const std::vector<const functionModel*>& functions, const textSink& report) {
+    report(row("Free Function Name:", "Free Function Stereotype:"));
+    for (const functionModel* function : functions) report(row(functionName(*function), function->getStereotypesString()));
+    report(separator);
 }
 
-// Ends the report of the free functions with a line of dashes and completes the reports in their temporary files
-//
-void txtReports::close() {
-    typeReport.close();
-    if (freeFunctionReport) {
-        freeFunctionReport->write(separator);
-        freeFunctionReport->close();
-    }
-}
-
-// Moves the complete reports to their files
-//
-void txtReports::publish() {
-    typeReport.publish();
-    if (freeFunctionReport) freeFunctionReport->publish();
-}
+}  // namespace stereocode

@@ -12,29 +12,57 @@
 
 #include <stdexcept>
 
-// Creates the temporary file and opens a clone of the input archive, which keeps its namespaces, for writing to it
+namespace stereocode {
+
+// Names a stream as the output, which stays open after the archive
 //
-outputArchive::outputArchive(const std::string& fileName, srcml_archive* inputArchive) : file{fileName} {
-    archive.reset(srcml_archive_clone(inputArchive));
-    if (!archive || srcml_archive_write_open_FILE(archive.get(), file.get()) != SRCML_STATUS_OK)
-        throw std::runtime_error("cannot open the output archive " + fileName + " for writing");
+outputArchive outputArchive::toStream(std::FILE* stream) {
+    outputArchive output;
+    output.stream = stream;
+    return output;
+}
+
+// Names memory of libsrcml as the output, which the caller frees with srcml_memory_free()
+//
+outputArchive outputArchive::toMemory(char** buffer, std::size_t* size) {
+    outputArchive output;
+    output.buffer = buffer;
+    output.size   = size;
+    return output;
+}
+
+// Names an archive that the caller opened for writing as the output, which keeps its own root element and stays open
+//
+outputArchive outputArchive::toArchive(srcml_archive* archive) {
+    outputArchive output;
+    output.archive = archive;
+    return output;
+}
+
+// Opens a clone of the input archive, which keeps its namespaces, for writing to the stream or to memory
+//
+void outputArchive::open(srcml_archive* inputArchive) {
+    if (archive) return;
+
+    clone.reset(srcml_archive_clone(inputArchive));
+    const bool opened = clone && (stream ? srcml_archive_write_open_FILE(clone.get(), stream)
+                                         : srcml_archive_write_open_memory(clone.get(), buffer, size)) == SRCML_STATUS_OK;
+    if (!opened) throw std::runtime_error("cannot open the output archive for writing");
+    archive = clone.get();
 }
 
 // Appends a unit to the archive
 //
 void outputArchive::write(const annotatedUnit& unit) {
-    checkStatus(srcml_archive_write_unit(archive.get(), unit.get()), "cannot write a unit to the output archive");
+    checkStatus(srcml_archive_write_unit(archive, unit.get()), "cannot write a unit to the output archive");
 }
 
-// Completes the archive in its temporary file
+// Completes the archive on its stream or in memory, while an archive of the caller stays open
 //
 void outputArchive::close() {
-    archive.reset();
-    file.close();
+    clone.reset();
+    archive = nullptr;
+    if (stream && (std::fflush(stream) != 0 || std::ferror(stream))) throw std::runtime_error("cannot write the output archive");
 }
 
-// Moves the complete archive to the output file
-//
-void outputArchive::publish() {
-    file.publish();
-}
+}  // namespace stereocode

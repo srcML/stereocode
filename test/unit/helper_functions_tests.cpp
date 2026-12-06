@@ -12,6 +12,8 @@
 
 #include <string>
 
+using namespace stereocode;
+
 TEST_CASE("a signature has one slot per parameter or argument") {
     CHECK(HELPERS::signatureSlots(0) == "()");
     CHECK(HELPERS::signatureSlots(1) == "(_)");

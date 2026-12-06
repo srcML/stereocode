@@ -11,8 +11,10 @@
 #include "helper_functions.hpp"
 #include "rules/specifiers.hpp"
 
-#include <iostream>
+#include <ostream>
 #include <vector>
+
+namespace stereocode {
 
 namespace {
     // Tells whether a written name of a type names a type, where each of the two names may carry the names that qualify it: one name ends
@@ -69,16 +71,16 @@ std::istream& operator>>(std::istream& in, primitives& primitives) {
     return in >> primitives.userPrimitivesList;
 }
 
-// Outputs the list of primitives to standard error for debugging purposes
+// Writes the list of primitives in use
 //
-void primitives::outputPrimitives() const {
-    std::cerr<<"---Primitives---";
+void primitives::outputPrimitives(std::ostream& out) const {
+    out<<"---Primitives---";
     std::unordered_map<std::string, std::vector<std::string>> lists;
     for (const auto& [language, entries] : primitivesList) lists[language].assign(entries.begin(), entries.end());
-    printLanguageLists(std::cerr, lists);
+    printLanguageLists(out, lists);
 
-    userPrimitivesList.print(std::cerr);
-    std::cerr << "\n\n";
+    userPrimitivesList.print(out);
+    out << "\n\n";
 }
 
 // Generic types (e.g., T), auto (C++), and var (C# and Java) are considered as non-primitive unless added by user
@@ -95,3 +97,5 @@ void primitives::initializePrimitivesList() {
     primitivesList.insert({"JavaScript", {"number", "string", "boolean", "bigint", "symbol", "void", "undefined", "null", "never", "any", "unknown", "object",
                                           "Number", "String", "Boolean", "BigInt", "Symbol", "Function"}});
 }
+
+}  // namespace stereocode

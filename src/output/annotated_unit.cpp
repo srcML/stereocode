@@ -15,15 +15,9 @@
 #include <stdexcept>
 #include <utility>
 
-namespace {
-    // Gets the XPath of the element at a path, such as /*/*[3]/*[2] for the second element child of the third element child of the unit
-    //
-    std::string xpathOf(const elementPath& path) {
-        std::string xpath = "/*";
-        for (int position : path) xpath += "/*[" + std::to_string(position) + "]";
-        return xpath;
-    }
+namespace stereocode {
 
+namespace {
     // Adds the st:stereotype attribute to each annotated element, which srcML finds by its child positions in one parse of the unit
     // The transforms belong to an archive of their own, so that no other thread shares them
     //
@@ -78,3 +72,5 @@ void annotatedUnit::readRewritten(std::string srcml) {
     rewritten.reset(srcml_archive_read_unit(rewrittenArchive.get()));
     if (!rewritten) throw std::runtime_error("cannot read a unit with its stereotypes");
 }
+
+}  // namespace stereocode

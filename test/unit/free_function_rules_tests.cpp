@@ -13,6 +13,8 @@
 
 #include <string>
 
+using namespace stereocode;
+
 namespace {
     // A function with one statement that uses a parameter and returns int, which no rule labels
     //

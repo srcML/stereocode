@@ -14,6 +14,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+using namespace stereocode;
+
 namespace {
     // The names of the globals that each type or namespace holds, where the global namespace has an empty name
     using globalOwners = std::unordered_map<std::string, std::unordered_set<std::string>>;

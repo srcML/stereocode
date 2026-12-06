@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+using namespace stereocode;
+
 namespace {
     using s = stereotype;
 
